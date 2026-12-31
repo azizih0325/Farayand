@@ -138,7 +138,7 @@ export function StatTile({ label, value, valueNode, icon, color, foot, footColor
 
 /* ----- ردیف لیست: یکسان در همهٔ فهرست‌ها ----- */
 
-export function ListRow({ icon, iconColor, title, subtitle, right, onPress, style, badge }: { icon?: any; iconColor?: string; title: string; subtitle?: string; right?: React.ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; badge?: React.ReactNode }) {
+export function ListRow({ icon, iconColor, title, subtitle, right, onPress, onLongPress, delayLongPress, style, badge }: { icon?: any; iconColor?: string; title: string; subtitle?: string; right?: React.ReactNode; onPress?: () => void; onLongPress?: () => void; delayLongPress?: number; style?: StyleProp<ViewStyle>; badge?: React.ReactNode }) {
   const theme = useTheme();
   const c = iconColor || theme.primary;
   const body = (
@@ -158,7 +158,7 @@ export function ListRow({ icon, iconColor, title, subtitle, right, onPress, styl
       {right}
     </Row>
   );
-  if (onPress) return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] })}>{body}</Pressable>;
+  if (onPress || onLongPress) return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} onLongPress={onLongPress} delayLongPress={delayLongPress ?? (onLongPress ? 3000 : undefined)} style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] })}>{body}</Pressable>;
   return body;
 }
 

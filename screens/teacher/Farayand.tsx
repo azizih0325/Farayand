@@ -137,7 +137,7 @@ function EvalTab({ theme, data, update }: any) {
       return () => update((d: any) => {
         if ((d.farayandEvaluations || []).some((x: FarayandEvaluation) => x.id === e.id)) return d;
         const next = [...(d.farayandEvaluations || [])];
-        next.splice(Math.max(0, Math.min(list.findIndex((x) => x.id === e.id), next.length)), 0, e);
+        next.splice(Math.max(0, Math.min(list.findIndex((x: FarayandEvaluation) => x.id === e.id), next.length)), 0, e);
         return { ...d, farayandEvaluations: next };
       });
     },
