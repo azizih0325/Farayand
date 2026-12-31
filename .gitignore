@@ -1,0 +1,59 @@
+# dependencies
+node_modules/
+# expo
+.expo/
+dist/
+# The local css-what compatibility package must ship its upstream ESM and CJS runtime files.
+!vendor/css-what/dist/
+!vendor/css-what/dist/**
+web-build/
+playwright-report/
+test-results/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+# native (اگر prebuild می‌کنی، از حالت managed استفاده می‌کنیم)
+# پروژهٔ اندروید حالا در مخزن می‌ماند تا GitHub Actions همان بیلد محلی را بسازد
+/ios
+# secrets
+.env
+.env.local
+.env*.local
+secrets/
+google-services.json
+GoogleService-Info.plist
+# system
+.DS_Store
+*.log
+npm-debug.*
+
+# کلیدهای انتشار
+.deploy.env
+site/
+logs/
+builds/
+
+# eas local credentials
+credentials.json
+.vercel
+
+.env.android.sdk
+keystore/
+dist-apk/
+.gradle-home/
+releases/*.zip
+
+# ورک‌فلوها با توکن فعلی قابل push نیستند؛ منبع در tools/*.src.yml
+# ورک‌فلوهای گیت‌هاب حالا در مخزن می‌مانند (بیلد APK بازار)
+
+# خروجی اسکرین‌شات و گزارش آزمون کاربر واقعی
+test-artifacts/
+
+# خروجی APK دانلودی (در Releases منتشر می‌شود، نه در مخزن)
+build-out/
+
+# زبالهٔ پایتون (ابزارهای آزمون)
+__pycache__/
