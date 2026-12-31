@@ -52,7 +52,7 @@ export function isNewerVersionOrSame(remote: string, current: string = APP_VERSI
 
 /**
  * آیا برنامه اجازهٔ بررسی به‌روزرسانی از بیرون فروشگاه را دارد؟
- * نسخهٔ کافه‌بازار: خیر — به‌روزرسانی فقط از خود بازار انجام می‌شود.
+ * نسخهٔ فروشگاه: خیر — به‌روزرسانی فقط از خود فروشگاه انجام می‌شود.
  * نسخهٔ وب: بله (همیشه از همان میزبان).
  */
 export function externalUpdateAllowed(): boolean {

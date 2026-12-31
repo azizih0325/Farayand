@@ -1,11 +1,11 @@
-# ساخت APK امضاشدهٔ فرایند برای انتشار در بازار (و هر فروشگاه اندرویدی)
+# ساخت APK امضاشدهٔ فرایند برای انتشار در برنامه (و هر فروشگاه اندرویدی)
 #
 # چرا این‌جا؟ بیلد اندروید روی ماشین محلی دو بار با OOM شکست خورد؛
-# رانرهای GitHub با ۱۶GB رم و ۴ هسته، امضای بازار را هم با «Secrets» امن
+# رانرهای GitHub با ۱۶GB رم و ۴ هسته، امضای برنامه را هم با «Secrets» امن
 # نگه می‌دارند و خروجی را در Releases برای دانلود مستقیم می‌گذارند.
 #
 # اجرا:
-#   ۱) Actions ← «APK امضاشده (بازار)» ← Run workflow
+#   ۱) Actions ← «APK امضاشده (آماده انتشار)» ← Run workflow
 #   ۲) یا ساختِ برچسب:  git tag v1.1.7-18 && git push origin v1.1.7-18
 #
 # Secrets لازم (یک‌بار):
@@ -13,7 +13,7 @@
 #   ANDROID_KEYSTORE_PASSWORD  ← رمز انبار کلید
 #   ANDROID_KEY_ALIAS          ← نام کلید
 #   ANDROID_KEY_PASSWORD       ← رمز کلید
-name: APK امضاشده (بازار)
+name: APK امضاشده (آماده انتشار)
 
 on:
   workflow_dispatch:
@@ -124,7 +124,7 @@ jobs:
           node -p "require('./web/version.json').version + ' / ' + require('./web/version.json').versionCode"
           grep -nE 'versionCode|versionName' android/app/build.gradle | head -3
 
-      - name: اطمینان از امضای release با کلید بازار
+      - name: اطمینان از امضای release با کلید برنامه
         run: node scripts/ci/patch-android-signing.mjs
 
       - name: بررسی سلامت منابع Kotlin
@@ -142,7 +142,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ]; then
-            echo "::error::رمز ANDROID_KEYSTORE_BASE64 تنظیم نشده است. کلید امضای بازار را به‌صورت secret اضافه کن."
+            echo "::error::رمز ANDROID_KEYSTORE_BASE64 تنظیم نشده است. کلید امضای برنامه را به‌صورت secret اضافه کن."
             exit 1
           fi
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/farayand-release.keystore
@@ -178,7 +178,7 @@ jobs:
           echo "== تأیید امضا (apksigner) =="
           "$BT/apksigner" verify --verbose --print-certs "$OUT" | head -12
           echo "== بازرسی مستقل v2 (ابزار داخلی پروژه) =="
-          # همان بررسی‌ای که خطای «CHUNKED_SHA256 mismatch» بازار را عیب‌یابی کرد:
+          # همان بررسی‌ای که خطای «CHUNKED_SHA256 mismatch» برنامه را عیب‌یابی کرد:
           # فایل باید با امضایش هم‌خوان باشد تا هنگام بارگذاری رد نشود.
           python3 tools/apk/verify_apk_v2.py "$OUT"
           sha256sum "$OUT" > "$OUT.sha256"
@@ -212,22 +212,22 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-v${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}
-          name: فرایند ${{ steps.ver.outputs.name }} — APK بازار (${{ steps.ver.outputs.code }})
+          name: فرایند ${{ steps.ver.outputs.name }} — APK فروشگاه (${{ steps.ver.outputs.code }})
           body: |
-            APK امضاشدهٔ آمادهٔ انتشار در بازار.
+            APK امضاشدهٔ آمادهٔ انتشار در برنامه.
 
             - نسخه: ${{ steps.ver.outputs.name }} (versionCode ${{ steps.ver.outputs.code }})
             - اندازه: ${{ steps.apk.outputs.size }}
             - SHA-256: `${{ steps.apk.outputs.sha }}` (فایل `.sha256` هم کنار همین APK پیوست است)
             - معماری: arm64-v8a + armeabi-v7a (همهٔ گوشی‌های اندروید روز)
-            - امضا: کلید ثابت بازار (farayand-release.keystore)
+            - امضا: کلید ثابت فروشگاه (farayand-release.keystore)
 
-            راهنمای بارگذاری در بازار: پنل توسعه‌دهنده ← برنامهٔ فرایند ← نسخهٔ جدید ←
+            راهنمای بارگذاری در برنامه: پنل توسعه‌دهنده ← برنامهٔ فرایند ← نسخهٔ جدید ←
             همین فایل APK را بارگذاری کن. تا وقتی همین کلید بماند، به‌روزرسانی‌ها
             روی نصب‌های قبلی می‌نشیند.
 
             ⚠ پیش از بارگذاری، SHA-256 فایل را با مقدار بالا مقایسه کن؛ اگر یکی نبود،
-            فایل در دانلود/انتقال ناقص شده است (بازار خطای
+            فایل در دانلود/انتقال ناقص شده است (فروشگاه خطای
             «CHUNKED_SHA256 digest mismatch» می‌دهد) و باید دوباره دانلود شود.
           files: |
             ${{ steps.apk.outputs.file }}

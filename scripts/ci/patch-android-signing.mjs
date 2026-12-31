@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * امضای release با کلید بازار — بعد از `expo prebuild`
+ * امضای release با کلید برنامه — بعد از `expo prebuild`
  *
  * `expo prebuild` فایل android/app/build.gradle را از قالب تازه می‌سازد و
  * امضای release را به debug.keystore برمی‌گرداند. این اسکریپت یک
@@ -53,7 +53,7 @@ if (scEnd < 0) {
 }
 
 const releaseConfig = `
-        // کلید امضای بازار — از متغیرهای محیطی (GitHub Secrets)
+        // کلید امضای برنامه — از متغیرهای محیطی (GitHub Secrets)
         release {
             def storePath = System.getenv("MOALLEMYAR_STORE_FILE")
             if (storePath != null && !storePath.isEmpty()) {
@@ -95,7 +95,7 @@ const relEnd = blockEnd(btBody, btBody.indexOf('{', relIdx));
 let relBody = btBody.slice(relIdx, relEnd + 1);
 relBody = relBody.replace(
   /\n?\s*signingConfig\s+signingConfigs\.\w+/,
-  '\n            // امضا با کلید بازار در صورت وجود متغیرهای محیطی\n            signingConfig System.getenv("MOALLEMYAR_STORE_FILE") != null ? signingConfigs.release : signingConfigs.debug',
+  '\n            // امضا با کلید برنامه در صورت وجود متغیرهای محیطی\n            signingConfig System.getenv("MOALLEMYAR_STORE_FILE") != null ? signingConfigs.release : signingConfigs.debug',
 );
 if (!/signingConfig .*signingConfigs\.release/.test(relBody)) {
   relBody = relBody.replace(/release \{/, 'release {\n            signingConfig signingConfigs.release');
@@ -108,8 +108,8 @@ writeFileSync(GRADLE, src, 'utf8');
 const checks = [
   ['signingConfigs با release', /signingConfigs[\s\S]*?release\s*\{/.test(src)],
   ['متغیر محیطی کلید', src.includes('MOALLEMYAR_STORE_FILE')],
-  ['release با کلید بازار', /signingConfig .*signingConfigs\.release/.test(src)],
+  ['release با کلید برنامه', /signingConfig .*signingConfigs\.release/.test(src)],
 ];
 for (const [label, ok] of checks) console.log(`${ok ? '✔' : '✖'} ${label}`);
 if (checks.some(([, ok]) => !ok)) process.exit(1);
-console.log('✔ امضای release به کلید بازار وصل شد.');
+console.log('✔ امضای release به کلید برنامه وصل شد.');

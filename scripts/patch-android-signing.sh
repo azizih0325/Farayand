@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  فرایند ارزشیابی — پچ امضای release بعد از expo prebuild
-#  چرا؟ قالب expo در build.gradle امضای release را debug میگذارد؛ بازار باید
+#  چرا؟ قالب expo در build.gradle امضای release را debug میگذارد؛ برنامه باید
 #  با کلید release (keystore/farayand-release.keystore) امضا شود.
 #  اجرا: bash scripts/patch-android-signing.sh   (بعد از هر prebuild)
 # =============================================================================
@@ -33,7 +33,7 @@ if 'MOALLEMYAR_STORE_FILE' not in src:
             keyPassword 'android'
         }
         release {
-            // کلید امضای بازار — از متغیرهای محیطی (.deploy.env)
+            // کلید امضای برنامه — از متغیرهای محیطی (.deploy.env)
             def ks = System.getenv("MOALLEMYAR_STORE_FILE")
             if (ks != null && !ks.isEmpty()) {
                 storeFile file(ks)
@@ -52,7 +52,7 @@ old_rel = """        release {
             // see https://reactnative.dev/docs/signed-apk-android.
             signingConfig signingConfigs.debug"""
 new_rel = """        release {
-            // امضای release با کلید بازار (farayand-release.keystore)
+            // امضای release با کلید برنامه (farayand-release.keystore)
             signingConfig System.getenv("MOALLEMYAR_STORE_FILE") ? signingConfigs.release : signingConfigs.debug"""
 assert old_rel in src, 'anchor release buildType پیدا نشد'
 src = src.replace(old_rel, new_rel, 1)
