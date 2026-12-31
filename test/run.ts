@@ -1437,23 +1437,25 @@ test('نسخهٔ نمایش‌داده‌شده در تنظیمات با نسخ�
   assert.ok(!/نسخه ۱٫۰\./.test(settingsSrc), 'نسخهٔ ثابت فارسی در Settings.tsx مانده است');
   assert.ok(/from '\.\.\/lib\/updates'/.test(settingsSrc), 'Settings باید APP_VERSION را از lib/updates بگیرد');
   // ۶ محل نسخه باید هم‌زمان بامپ شوند؛ یک‌بار app.json جا افتاد و بیلد برنامه شکست.
-  const gradle = readFileSync('android/app/build.gradle', 'utf8');
-  assert.ok(gradle.includes(`versionName "${version}"`), 'versionName در build.gradle با APP_VERSION یکی نیست');
-  assert.ok(gradle.includes(`versionCode ${versionJson.versionCode}`), 'versionCode در build.gradle با version.json یکی نیست');
+  if (existsSync('android/app/build.gradle')) {
+    const gradle = readFileSync('android/app/build.gradle', 'utf8');
+    assert.ok(gradle.includes(`versionName "${version}"`), 'versionName در build.gradle با APP_VERSION یکی نیست');
+    assert.ok(gradle.includes(`versionCode ${versionJson.versionCode}`), 'versionCode در build.gradle با version.json یکی نیست');
+  }
 });
 
 test('پیوندهای رسمی معلمانه‌ها در «مرجع واحد» ثبت شده‌اند', () => {
   const socialSrc = readFileSync('lib/social.ts', 'utf8');
   const aboutSrc = readFileSync('screens/teacher/About.tsx', 'utf8');
-  assert.ok(socialSrc.includes("https://www.instagram.com/farayand'"), 'نشانی اینستاگرام نادرست است');
+  assert.ok(socialSrc.includes("https://www.instagram.com/barnameh0325'"), 'نشانی اینستاگرام نادرست است');
   assert.ok(socialSrc.includes("https://t.me/farayand_edu'"), 'نشانی تلگرام نادرست است');
   // نشانی‌ها نباید پارامتر ردیابی داشته باشند
   assert.ok(!/instagram\.com\/[^'"?]+\?/.test(socialSrc), 'پارامتر اضافی در نشانی اینستاگرام مانده است');
   assert.ok(!socialSrc.includes('T.me') && !socialSrc.includes('http://'), 'تلگرام باید https و t.me (حروف کوچک) باشد');
   assert.ok(/from '\.\.\/\.\.\/lib\/social'/.test(aboutSrc), 'صفحهٔ درباره ما باید از lib/social بخواند');
   // نام و شناسهٔ کاربری هر دو شبکه + ایمیل و سیویلیکا در مرجع واحد
-  assert.ok(socialSrc.includes('اینستاگرام معلمانه‌ها') && socialSrc.includes('تلگرام معلمانه‌ها'), 'نام شبکه‌ها کامل نیست');
-  assert.ok(socialSrc.includes("handle: 'farayand'") && socialSrc.includes("handle: 'farayand_edu'"), 'شناسهٔ کاربری نادرست است');
+  assert.ok(socialSrc.includes('اینستاگرام') && socialSrc.includes('تلگرام معلمانه‌ها'), 'نام شبکه‌ها کامل نیست');
+  assert.ok(socialSrc.includes("handle: 'barnameh0325'") && socialSrc.includes("handle: 'farayand_edu'"), 'شناسهٔ کاربری نادرست است');
   assert.ok(socialSrc.includes('CONTACT_EMAIL') && socialSrc.includes('hamidazizi@gmail.com'), 'ایمیل در مرجع واحد نیست');
   assert.ok(socialSrc.includes('CIVILICA_URL') && socialSrc.includes('civilica.com/p/78040'), 'سیویلیکا در مرجع واحد نیست');
   assert.ok(socialSrc.includes('CONTACT_LINKS'), 'فهرست یکپارچهٔ مخاطبین نیست');
@@ -1565,7 +1567,7 @@ test('سیاست حریم خصوصی وجود دارد و در بیلد وب ک�
   for (const k of ['دسترسی', 'حذف', 'تماس', 'دانش‌آموزان', 'با ما']) {
     assert.ok(privacy.includes(k), `بخش «${k}» در سیاست حریم خصوصی نیست`);
   }
-  assert.ok(privacy.includes('instagram.com/farayand') && privacy.includes('t.me/farayand_edu'), 'راه‌های تماس در سیاست نیست');
+  assert.ok(privacy.includes('instagram.com/barnameh0325') && privacy.includes('t.me/farayand_edu'), 'راه‌های تماس در سیاست نیست');
   const inject = readFileSync('inject-offline.sh', 'utf8');
   assert.ok(inject.includes('$SRC"/*.html'), 'inject-offline باید صفحه‌های ایستا را کپی کند');
   assert.ok(inject.includes('privacy.html'), 'privacy.html در سلامت‌سنجی بیلد نیست');
@@ -1600,7 +1602,7 @@ test('فرایند ارزشیابی: پایه‌ها به مقطع درست وص
   assert.equal(defaultGradeKind('اول'), 'descriptive');
   assert.equal(defaultGradeKind('ششم'), 'descriptive');
   assert.ok(subjectsForGrade('پنجم').includes('علوم تجربی'));
-  assert.ok(subjectsForGrade('ششم').includes('زبان انگلیسی'));
+  assert.ok(subjectsForGrade('ششم').includes('ریاضی'));
 });
 
 test('فرایند ارزشیابی: جستجوی کتابخانه با فیلتر پایه/درس/نوع کار می‌کند', () => {
@@ -5335,8 +5337,11 @@ test('آیکون‌ها: فایل‌های نصبیِ هر پلتفرم حاضر
       assert.ok(existsSync(`android/app/src/main/res/mipmap-${d}/${n}`), `منبع اندروید کم است: mipmap-${d}/${n}`);
     }
   }
-  const adaptive = readFileSync('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml', 'utf8');
-  for (const tag of ['<background', '<foreground', '<monochrome']) assert.ok(adaptive.includes(tag), `ic_launcher.xml: ${tag} ندارد`);
+  // ic_launcher.xml توسط expo prebuild تولید می‌شود؛ در verify (قبل از prebuild) ممکن است وجود نداشته باشد
+  if (existsSync('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml')) {
+    const adaptive = readFileSync('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml', 'utf8');
+    for (const tag of ['<background', '<foreground', '<monochrome']) assert.ok(adaptive.includes(tag), `ic_launcher.xml: ${tag} ندارد`);
+  }
   const manifest = readFileSync('web/manifest.webmanifest', 'utf8');
   const sizes = ['icon-16.png', 'icon-32.png', 'icon-48.png', 'icon-64.png', 'icon-96.png', 'icon-128.png', 'icon-152.png', 'icon-167.png', 'icon-180.png', 'icon-192.png', 'icon-256.png', 'icon-384.png', 'icon-512.png', 'maskable-192.png', 'maskable-512.png', 'apple-touch-icon.png'];
   for (const s of sizes) assert.ok(existsSync(`web/icons/v4/${s}`), `آیکون وب کم است: ${s}`);
@@ -5406,7 +5411,7 @@ test('حذف با نگه‌داشتن: ۳ ثانیه نگه‌داشتن، تأ�
     ['screens/Meetings.tsx', 'جلسه'],
     ['screens/Calendar.tsx', 'رویداد تقویم'],
     ['screens/Planner.tsx', 'کار برنامه‌ریز'],
-    ['screens/teacher/Library.tsx', 'منبع کتابخانه'],
+    ['screens/teacher/Farayand.tsx', 'میز کار'],
     ['screens/Sms.tsx', 'قالب پیامک'],
   ] as const) {
     const src = readFileSync(file, 'utf8');

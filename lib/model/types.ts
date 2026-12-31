@@ -119,7 +119,7 @@ export const PLANNER_STATUSES: { key: PlannerStatus; label: string; color: strin
 /* فرایند ارزشیابی — دفتر نمرات، تکالیف و پروندهٔ حرفه‌ای معلم               */
 /* ------------------------------------------------------------------ */
 /** نوع ارزشیابی: توصیفی (مقطع ابتدایی — تمام برنامه) */
-export type GradeKind = 'descriptive';
+export type GradeKind = 'descriptive' | 'numeric';
 export const DESCRIPTIVE_LEVELS = ['خیلی خوب', 'خوب', 'قابل قبول', 'نیاز به تلاش بیشتر'] as const;
 export type DescriptiveLevel = (typeof DESCRIPTIVE_LEVELS)[number];
 
@@ -129,7 +129,7 @@ export type TeacherGrade = {
   classId: string;
   subject: string;
   kind: GradeKind;
-  /** توصیفی: یکی از DESCRIPTIVE_LEVELS */
+  /** توصیفی: یکی از DESCRIPTIVE_LEVELS — عددی: ۰ تا ۲۰ */
   value: string;
   dateKey: string;
   note?: string;

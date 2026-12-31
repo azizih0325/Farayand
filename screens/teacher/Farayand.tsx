@@ -44,6 +44,7 @@ import {
 import { FARAYAND_THEMES, FARAYAND_FONTS, FARAYAND_DENSITY } from '../../lib/farayand/appearance';
 import { hashPin, makeSalt } from '../../lib/farayand/security';
 import { saveJSON } from '../../lib/storage';
+import { ConfirmDeleteSheet, HoldToDeleteHint, LONG_PRESS_MS, useDeleteFlow } from '../../components/kit/longPress';
 
 type Tab = 'eval' | 'roster' | 'absence' | 'reports' | 'feedback' | 'plans' | 'settings';
 
@@ -127,6 +128,22 @@ function EvalTab({ theme, data, update }: any) {
     [evals, student?.id, subject],
   );
 
+  /** حذف ارزیابی با نگه‌داشتن ۳ ثانیه + تأیید + بازگرداندن ۵ ثانیه‌ای */
+  const evalDelete = useDeleteFlow<FarayandEvaluation>({
+    labelOf: (e) => `${e.subject} — ${levelLabel(e.level)}`,
+    remove: (e) => {
+      const list = data.farayandEvaluations || [];
+      update((d: any) => ({ ...d, farayandEvaluations: (d.farayandEvaluations || []).filter((x: FarayandEvaluation) => x.id !== e.id) }));
+      return () => update((d: any) => {
+        if ((d.farayandEvaluations || []).some((x: FarayandEvaluation) => x.id === e.id)) return d;
+        const next = [...(d.farayandEvaluations || [])];
+        next.splice(Math.max(0, Math.min(list.findIndex((x) => x.id === e.id), next.length)), 0, e);
+        return { ...d, farayandEvaluations: next };
+      });
+    },
+    message: (e) => `ارزشیابی «${e.subject}» حذف شد`,
+  });
+
   const save = () => {
     if (!cls || !student) { flash('لطفاً یک دانش‌آموز انتخاب کنید.'); return; }
     const ev = createEvaluation({
@@ -164,12 +181,22 @@ function EvalTab({ theme, data, update }: any) {
                 icon="document-text-outline"
                 title={`${toFa(e.dateKey)} — ${levelLabel(e.level)}`}
                 subtitle={e.feedback || '—'}
+                onLongPress={() => evalDelete.ask(e)} delayLongPress={LONG_PRESS_MS}
                 right={<Chip label={levelShort(e.level)} color={theme.primary} bg={theme.primarySoft} />}
               />
             ))
           )}
         </Card>
       ) : null}
+
+      <ConfirmDeleteSheet
+        visible={!!evalDelete.pending}
+        title="حذف ارزیابی"
+        name={evalDelete.pending ? `${evalDelete.pending.subject} — ${levelLabel(evalDelete.pending.level)}` : undefined}
+        note="این ارزیابی از دفتر نمرات حذف می‌شود؛ تا ۵ ثانیه فرصت بازگرداندن داری."
+        onCancel={evalDelete.cancel}
+        onConfirm={evalDelete.confirm}
+      />
     </View>
   );
 }

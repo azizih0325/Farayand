@@ -38,7 +38,7 @@ export type ActionParse = { ok: true; action: AiAction } | { ok: false; message:
 export type ActionResult = { ok: true; message: string; next: DataShape } | { ok: false; message: string };
 
 const LESSON_KINDS: LessonPlanKind[] = ['روزانه', 'هفتگی', 'سالانه', 'سناریوی تدریس'];
-const GRADE_KINDS: GradeKind[] = ['descriptive'];
+const GRADE_KINDS: GradeKind[] = ['descriptive', 'numeric'];
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim());
 
@@ -175,13 +175,28 @@ export function resolveStudent(data: DataShape, studentName: string, className?:
 
 /* ---------------- اعمال فرمان روی دادهٔ واقعی (خالص — بدون اثر جانبی) ---------------- */
 
-function descriptiveValue(raw: string): { ok: true; value: string } | { ok: false; message: string } {
+function gradeValue(raw: string): { ok: true; value: string; kind: GradeKind } | { ok: false; message: string } {
   const v = str(raw);
+  // مقادیر عددی (۰-۲۰): پس از تبدیل ارقام فارسی به انگلیسی، عددی بین ۰ و ۲۰ است
+  const fa = '۰۱۲۳۴۵۶۷۸۹';
+  const ar = '٠١٢٣٤٥٦٧٨٩';
+  let ascii = v;
+  for (const ch of fa) ascii = ascii.replace(new RegExp(ch, 'g'), String(fa.indexOf(ch)));
+  for (const ch of ar) ascii = ascii.replace(new RegExp(ch, 'g'), String(ar.indexOf(ch)));
+  const numericMatch = /^(\d{1,2})$/.exec(ascii.trim());
+  if (numericMatch) {
+    const num = parseInt(numericMatch[1], 10);
+    if (num >= 0 && num <= 20) {
+      return { ok: true, value: String(num), kind: 'numeric' };
+    }
+    return { ok: false, message: `نمرهٔ عددی «${toFa(v)}» معتبر نیست؛ باید بین ۰ و ۲۰ باشد.` };
+  }
+  // مقادیر توصیفی
   const found = (DESCRIPTIVE_LEVELS as readonly string[]).find((l) => l === v || l.includes(v) || v.includes(l));
   if (!found) {
-    return { ok: false, message: `نمرهٔ توصیفی «${v}» معتبر نیست؛ یکی از این‌ها باشد: ${DESCRIPTIVE_LEVELS.join('، ')}.` };
+    return { ok: false, message: `نمره «${v}» معتبر نیست؛ یکی از این‌ها باشد: ${DESCRIPTIVE_LEVELS.join('، ')} یا عدد بین ۰ و ۲۰.` };
   }
-  return { ok: true, value: found };
+  return { ok: true, value: found, kind: 'descriptive' };
 }
 
 export type ApplyCtx = { uid: () => string; todayKey: string; year?: string };
@@ -207,9 +222,9 @@ export function applyAiAction(data: DataShape, a: AiAction, ctx: ApplyCtx): Acti
   if (!found.ok) return found;
   const { student, cls } = found;
 
-  const kind: GradeKind = 'descriptive';
-  const val = descriptiveValue(a.args.value);
+  const val = gradeValue(a.args.value);
   if (!val.ok) return val;
+  const kind: GradeKind = val.kind;
 
   const list = data.grades || [];
   const same = list
