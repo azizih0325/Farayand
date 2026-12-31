@@ -77,10 +77,10 @@ def main():
     save(centered_canvas(fit(logo, 0.80, 128), 128, BG), os.path.join(ROOT, 'assets', 'favicon.png'))
 
     # آیکون تطبیقی: پیش‌زمینهٔ شفاف + پس‌زمینهٔ یک‌رنگ + مونوکروم
-    save(centered_canvas(fit(logo, 0.50, 1024), 1024), os.path.join(ROOT, 'assets', 'android-icon-foreground.png'))
+    save(centered_canvas(fit(logo, 0.40, 1024), 1024), os.path.join(ROOT, 'assets', 'android-icon-foreground.png'))
     save(Image.new('RGBA', (1024, 1024), BG), os.path.join(ROOT, 'assets', 'android-icon-background.png'))
-    save(centered_canvas(fit(logo, 0.50, 1024), 1024), os.path.join(ROOT, 'assets', 'android-icon-monochrome.png'))
-    adaptive = Image.alpha_composite(Image.new('RGBA', (1024, 1024), BG), centered_canvas(fit(logo, 0.50, 1024), 1024))
+    save(centered_canvas(fit(logo, 0.40, 1024), 1024), os.path.join(ROOT, 'assets', 'android-icon-monochrome.png'))
+    adaptive = Image.alpha_composite(Image.new('RGBA', (1024, 1024), BG), centered_canvas(fit(logo, 0.40, 1024), 1024))
     save(adaptive, os.path.join(ROOT, 'assets', 'adaptive-icon.png'))
     save(centered_canvas(fit(logo, 0.52, 1024), 1024), os.path.join(ROOT, 'assets', 'splash-icon.png'))
 
@@ -91,17 +91,17 @@ def main():
         save(centered_canvas(fit(logo, 0.58, base), base, BG), os.path.join(d, 'ic_launcher.webp'))
         save(centered_canvas(fit(logo, 0.50, base), base, BG, circle=True), os.path.join(d, 'ic_launcher_round.webp'))
         fg = int(base * 108 / 48)  # 108dp در همان چگالی
-        save(centered_canvas(fit(logo, 0.50, fg), fg), os.path.join(d, 'ic_launcher_foreground.webp'))
-        save(centered_canvas(fit(logo, 0.50, fg), fg), os.path.join(d, 'ic_launcher_monochrome.webp'))
+        save(centered_canvas(fit(logo, 0.40, fg), fg), os.path.join(d, 'ic_launcher_foreground.webp'))
+        save(centered_canvas(fit(logo, 0.40, fg), fg), os.path.join(d, 'ic_launcher_monochrome.webp'))
         save(Image.new('RGBA', (fg, fg), BG), os.path.join(d, 'ic_launcher_background.webp'))
 
     # ---- آیکون‌های وب/PWA ----
     web = os.path.join(ROOT, 'web', 'icons', 'v4')
     for s in (16, 32, 48, 64, 96, 128, 152, 167, 180, 192, 256, 384, 512):
-        frac = 0.80 if s <= 32 else 0.74
+        frac = 0.65 if s <= 32 else 0.65
         save(centered_canvas(fit(logo, frac, s), s, BG), os.path.join(web, f'icon-{s}.png'))
     for s in (192, 512):
-        save(centered_canvas(fit(logo, 0.56, s), s, BG), os.path.join(web, f'maskable-{s}.png'))
+        save(centered_canvas(fit(logo, 0.50, s), s, BG), os.path.join(web, f'maskable-{s}.png'))
     save(centered_canvas(fit(logo, 0.62, 180), 180, BG), os.path.join(web, 'apple-touch-icon.png'))
     print('تمام شد.')
 
