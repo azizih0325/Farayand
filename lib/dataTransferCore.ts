@@ -703,8 +703,8 @@ const FIELD_ALIASES: Record<string, Record<string, string[]>> = {
   },
   teacherSchedule: {
     id: ['شناسه', 'id'], day: ['روز', 'نام روز', 'day'], period: ['زنگ', 'شماره زنگ', 'period'], year: ['سال تحصیلی', 'سال', 'year'], split: ['تقسیم', 'دو بخش', 'split'],
-    school: ['مدرسه', 'نام مدرسه', 'school'], className: ['کلاس', 'نام کلاس', 'classname'], classId: ['شناسه کلاس', 'classid'], subject: ['درس', 'subject'], teacher: ['معلم', 'آموزگار', 'teacher'],
-    secondSchool: ['مدرسه بخش دوم', 'second school'], secondClassName: ['کلاس بخش دوم', 'second class'], secondSubject: ['درس بخش دوم', 'second subject'], secondTeacher: ['معلم بخش دوم', 'آموزگار بخش دوم', 'second teacher'],
+    school: ['مدرسه', 'نام مدرسه', 'school'], className: ['کلاس', 'نام کلاس', 'classname'], classId: ['شناسه کلاس', 'classid'], subject: ['درس', 'subject'], teacher: ['معلم', 'آموزگار', 'دبیر', 'teacher'],
+    secondSchool: ['مدرسه بخش دوم', 'second school'], secondClassName: ['کلاس بخش دوم', 'second class'], secondSubject: ['درس بخش دوم', 'second subject'], secondTeacher: ['معلم بخش دوم', 'آموزگار بخش دوم', 'دبیر بخش دوم', 'دبیر دوم', 'second teacher'],
   },
   exams: {
     id: ['شناسه', 'id'], subject: ['درس', 'subject'], className: ['کلاس', 'نام کلاس', 'classname'], date: ['تاریخ', 'تاریخ آزمون', 'date'], time: ['ساعت', 'time'], type: ['نوع', 'نوع آزمون', 'type'], done: ['انجام شد', 'انجام شده', 'done'], year: ['سال تحصیلی', 'سال', 'year'],

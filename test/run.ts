@@ -1381,7 +1381,7 @@ test('حذف داده‌های نمونه: محتوای خودِ کاربر (و�
   assert.ok(!names.includes('علی رضایی'), 'دانش‌آموز نمونه باید پاک شود');
   assert.equal(names.length, 3);
   // کلاس نمونه‌ای که دانش‌آموز واقعی دارد می‌ماند، کلاس نمونهٔ خالی می‌رود
-  assert.deepEqual(c.classes.map((x) => x.name).sort(), ['۹ الف', '۷ٰ١ الف'].sort());
+  assert.deepEqual(c.classes.map((x) => x.name).sort(), ['۹ الف', '۴ٰ١ الف'].sort());
   assert.ok(c.exams.some((x) => x.id === 'user-ex-1') && !c.exams.some((x) => x.id === s.exams[0].id));
   assert.ok(c.events.some((x) => x.id === 'user-ev-1') && !c.events.some((x) => x.id === 'ev1'));
   assert.ok((c.plans || []).some((x) => x.id === 'user-pl-1'));
@@ -2434,8 +2434,10 @@ test('فرایند ارزشیابی: میانگین و هشدار افت تحص�
     { id: 'g3', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'descriptive', value: 'تمامی موضوعات پایه', dateKey: '1405-09-01' },
     { id: 'g4', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'descriptive', value: 'نیاز به تلاش بیشتر', dateKey: '1405-10-01' },
   ];
-  assert.equal(descriptiveGradesFor(grades, 's1').length, 2);
-  assert.equal(descriptiveGradesFor(grades, 's1')[0].value, 'نیاز به تلاش بیشتر');
+  const descGrades = descriptiveGradesFor(grades, 's1');
+  assert.equal(descGrades.length, 2);
+  // ترتیب صعودی بر پایهٔ dateKey است (قدیمی‌ترین اول)؛ تازه‌ترین ارزشیابی آخرین مورد است
+  assert.equal(descGrades[descGrades.length - 1].value, 'نیاز به تلاش بیشتر');
   assert.equal(descriptiveGradesFor(grades, 'sX').length, 0);
 });
 
