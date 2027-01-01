@@ -54,6 +54,45 @@ export function isDescriptiveLevel(value: string): value is DescriptiveLevel {
   return LEVEL_SET.has(value);
 }
 
+/** ماه‌های کارنامهٔ تحصیلی ایران (مهر تا خرداد) — ترتیب رسمی */
+export const REPORT_MONTHS = [7, 8, 9, 10, 11, 12, 1, 2, 3] as const;
+
+/** نوبت اول: مهر تا پایان دی (ماه‌های ۷ تا ۱۰) */
+export const TERM1_MONTHS: readonly number[] = [7, 8, 9, 10];
+/** نوبت دوم: بهمن تا پایان خرداد (ماه‌های ۱۱، ۱۲ و ۱ تا ۳) */
+export const TERM2_MONTHS: readonly number[] = [11, 12, 1, 2, 3];
+
+export type TermId = 1 | 2;
+export type TermFilter = 'term1' | 'term2';
+
+export const TERMS: { id: TermFilter; label: string; months: readonly number[]; note: string }[] = [
+  { id: 'term1', label: 'نوبت اول', months: TERM1_MONTHS, note: 'مهر تا پایان دی' },
+  { id: 'term2', label: 'نوبت دوم', months: TERM2_MONTHS, note: 'بهمن تا پایان خرداد' },
+];
+
+/** نوبت هر ماه شمسی: ۱ مهر–دی · ۲ بهمن–خرداد · صفر برای تیر و شهریور */
+export function termOfMonth(month: number): TermId | 0 {
+  if ((TERM1_MONTHS as readonly number[]).includes(month)) return 1;
+  if ((TERM2_MONTHS as readonly number[]).includes(month)) return 2;
+  return 0;
+}
+
+/** ماه‌های مجاز هر نوبت */
+export function monthsOfTerm(term: TermFilter): readonly number[] {
+  return term === 'term1' ? TERM1_MONTHS : TERM2_MONTHS;
+}
+
+/** آیا این ماه در این نوبت است؟ (ماه از کلید «1405-09» یا از خود ماه) */
+export function inTerm(monthKey: string, term: TermFilter): boolean {
+  const m = Number(String(monthKey).split('-')[1] || 0);
+  return monthsOfTerm(term).includes(m);
+}
+
+/** تاریخ (ماه) در نوبت دوم سال تحصیلی هست؟ (بهمن به بعد و فروردین تا خرداد) */
+export function isSecondTermMonth(month: number): boolean {
+  return (TERM2_MONTHS as readonly number[]).includes(month);
+}
+
 /** شناسهٔ ماه شمسی از کلید تاریخ: «۱۴۰۵/۰۹/۱۲» یا «2026-12-03» → «1405-09» */
 export function monthKeyOf(dateKey: string): string {
   const raw = String(dateKey || '').trim();
@@ -89,6 +128,8 @@ export type GradeFilter = {
   subject?: string;
   /** «1405-09» — فقط رکوردهای همان ماه شمسی */
   monthKey?: string;
+  /** نوبت تحصیلی: term1 = مهر تا دی · term2 = بهمن تا خرداد */
+  term?: TermFilter;
   /** «1405-1406» */
   year?: string;
 };
@@ -102,6 +143,7 @@ export function filterGrades(grades: TeacherGrade[] | undefined, filter: GradeFi
     if (filter.subject && g.subject !== filter.subject) return false;
     if (filter.year && g.year && g.year !== filter.year) return false;
     if (filter.monthKey && monthKeyOf(g.dateKey) !== filter.monthKey) return false;
+    if (filter.term && !inTerm(monthKeyOf(g.dateKey), filter.term)) return false;
     return true;
   });
 }
@@ -154,11 +196,12 @@ export function buildStudentReport(input: {
   grades: TeacherGrade[] | undefined;
   subjects?: string[];
   monthKey?: string;
+  term?: TermFilter;
   year?: string;
 }): StudentReport {
-  const { student, grades, monthKey, year } = input;
+  const { student, grades, monthKey, term, year } = input;
   const list = sortNewestFirst(
-    filterGrades(grades, { studentId: student.id, monthKey, year }),
+    filterGrades(grades, { studentId: student.id, monthKey, term, year }),
   );
   const subjectOrder = input.subjects?.length
     ? input.subjects
@@ -233,6 +276,7 @@ export type RosterReport = {
   /** شمارش هر سطح در کل کلاس (هر رکورد آخرِ درس‌ها یک بار) */
   counts: Record<DescriptiveLevel, number>;
   monthKey?: string;
+  term?: TermFilter;
 };
 
 /** نمای کلاسی: هر دانش‌آموز × هر درس (آخرین سطح در بازه) — برای کارنامهٔ گروهی و خروجی PDF */
@@ -241,11 +285,12 @@ export function buildRosterReport(input: {
   grades: TeacherGrade[] | undefined;
   subjects?: string[];
   monthKey?: string;
+  term?: TermFilter;
   year?: string;
 }): RosterReport {
-  const { cls, grades, monthKey, year } = input;
+  const { cls, grades, monthKey, term, year } = input;
   const students = cls.students || [];
-  const inClass = filterGrades(grades, { classId: cls.id, monthKey, year });
+  const inClass = filterGrades(grades, { classId: cls.id, monthKey, term, year });
   const subjectOrder = input.subjects?.length
     ? input.subjects
     : [...new Set(inClass.map((g) => g.subject))];
@@ -282,7 +327,75 @@ export function buildRosterReport(input: {
     rows,
     counts,
     monthKey,
+    term,
   };
+}
+
+export type ReportMonthOption = {
+  /** «1405-09» */
+  key: string;
+  /** «آذر» */
+  name: string;
+  /** «آذر ۱۴۰۵» */
+  label: string;
+  /** نوبت ۱ یا ۲ */
+  term: TermId;
+  /** تعداد ثبت‌های موجود در این ماه (صفر = خالی) */
+  count: number;
+};
+
+/**
+ * ماه‌های کارنامهٔ یک سال تحصیلی: مهر تا خرداد (۹ ماه) با نام و نوبت.
+ * سال تحصیلی «1405-1406» → مهر تا اسفند ۱۴۰۵ و فروردین تا خرداد ۱۴۰۶.
+ * اگر سال تحصیلی خالی باشد، از خودِ داده‌ها سال را حدس می‌زند.
+ */
+export function reportMonthsForYear(
+  grades: TeacherGrade[] | undefined,
+  year: string | undefined,
+  opts?: { studentId?: string; classId?: string },
+): ReportMonthOption[] {
+  const years = String(year || '').split('-').map((y) => Number(y.trim()));
+  const [startYear, endYear] = years.length === 2 && Number.isFinite(years[0]) && Number.isFinite(years[1])
+    ? [years[0], years[1]]
+    : fallbackYearRange(grades, opts);
+  const list = filterGrades(grades, { studentId: opts?.studentId, classId: opts?.classId });
+  const counts = new Map<string, number>();
+  for (const g of list) {
+    const k = monthKeyOf(g.dateKey);
+    if (k) counts.set(k, (counts.get(k) || 0) + 1);
+  }
+  return REPORT_MONTHS.map((m) => {
+    const jy = m >= 7 ? startYear : endYear;
+    const key = `${jy}-${String(m).padStart(2, '0')}`;
+    return {
+      key,
+      name: jMonths[m - 1],
+      label: `${jMonths[m - 1]} ${toFa(jy)}`,
+      term: (termOfMonth(m) || 1) as TermId,
+      count: counts.get(key) || 0,
+    };
+  });
+}
+
+/** سال تحصیلی را از رکوردها حدس می‌زند: مهر تا اسفند → سال اول، فروردین تا شهریور → سال دوم */
+function fallbackYearRange(
+  grades: TeacherGrade[] | undefined,
+  opts?: { studentId?: string; classId?: string },
+): [number, number] {
+  const keys = filterGrades(grades, { studentId: opts?.studentId, classId: opts?.classId })
+    .map((g) => monthKeyOf(g.dateKey))
+    .filter(Boolean)
+    .sort((a, b) => b.localeCompare(a));
+  if (!keys.length) {
+    const [jy, jm] = parseKey(new Date().toISOString().slice(0, 10));
+    const start = jm >= 7 ? jy : jy - 1;
+    return [start, start + 1];
+  }
+  const [yStr, mStr] = keys[0].split('-');
+  const jy = Number(yStr);
+  const jm = Number(mStr);
+  const start = jm >= 7 ? jy : jy - 1;
+  return [start, start + 1];
 }
 
 /** همهٔ ماه‌های شمسی که در رکوردها ارزشیابی دارند (تازه‌ترین اول) */

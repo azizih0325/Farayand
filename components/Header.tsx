@@ -12,8 +12,9 @@ import { R, primaryGradient } from '../lib/theme';
  * سربرگ همهٔ صفحه‌ها.
  *
  * چیدمان بر پایهٔ RTL است: در `Row` (که `row-reverse` دارد) فرزند اول در **راست** می‌نشیند.
- *  • صفحهٔ خانه (`menuRight`) : [همبرگری در لبهٔ راست] — عنوان (روز بخیر) — [اعلان‌ها/جست‌وجو در چپ]
- *  • بقیهٔ صفحه‌ها          : [بازگشت در راست] — عنوان — [منو/اعلان‌ها/جست‌وجو در چپ]
+ *  • صفحهٔ خانه و تب‌های اصلی (بدون بازگشت) : [همبرگری در لبهٔ راست] — عنوان — [اعلان‌ها/جست‌وجو در چپ]
+ *    (کلاس‌ها، ابزارها، دستیار، بیشتر هم بدون بازگشت‌اند → همبرگری راست می‌ماند)
+ *  • صفحه‌های داخلی (دارای بازگشت)          : [بازگشت در راست] — عنوان — [منو/اعلان‌ها/جست‌وجو در چپ]
  * یعنی دکمهٔ همبرگری فقط در خانه سمت راست است و در سایر صفحه‌ها به جای قبلی خود (سمت چپ) برمی‌گردد.
  *
  * دکمهٔ علامت سؤال (راهنما) کامل حذف شده است؛ props `help`/`helpLabel` فقط برای سازگاری
@@ -78,9 +79,11 @@ export function Header({ title, subtitle, onBack, right, hideSearch, menuRight }
     </Pressable>
   ) : null;
 
-  const showMenuRight = !!menuRight && !onBack;
+  const showMenuRight = !!menuRight || !onBack;
+  /** در صفحه‌های داخلی (دارای بازگشت) منو چپ می‌رود و جای آن بازگشت می‌نشیند */
+  const innerPage = !!onBack;
   const titleBlock = (
-    <View style={{ flex: 1, minWidth: 0, alignItems: showMenuRight ? 'center' : 'flex-start' }}>
+    <View style={{ flex: 1, minWidth: 0, alignItems: showMenuRight || !onBack ? 'center' : 'flex-start' }}>
       <T size={compact ? 18 : 22} weight="800" color="#fff" numberOfLines={1} accessibilityRole="header" {...({ "aria-level": 1 } as any)} style={{ lineHeight: compact ? 28 : 34 }}>{title}</T>
       {/* زیرعنوان در گوشی‌های باریک (۳۲۰–۳۹۰) نباید نصفه بریده شود */}
       {subtitle ? <T size={12.5} color="#F1FAF9" numberOfLines={2} style={{ marginTop: 1, lineHeight: 17 }}>{subtitle}</T> : null}
@@ -111,8 +114,8 @@ export function Header({ title, subtitle, onBack, right, hideSearch, menuRight }
             {searchButton}
           </Row>
         </Row>
-      ) : (
-        /* بقیهٔ صفحه‌ها: بازگشت در راست، عنوان وسط، منو (همبرگری) در جای قبلی خود در چپ. */
+      ) : innerPage ? (
+        /* صفحه‌های داخلی (دارای بازگشت): بازگشت راست‌ترین، عنوان وسط، منو در چپ. */
         <Row style={{ justifyContent: 'space-between' }}>
           <Row gap={12} style={{ flex: 1 }}>
             {backButton}
@@ -123,6 +126,16 @@ export function Header({ title, subtitle, onBack, right, hideSearch, menuRight }
             {right}
             {searchButton}
             {menuButton}
+          </Row>
+        </Row>
+      ) : (
+        /* تب‌های اصلی (کلاس‌ها، ابزارها، دستیار، بیشتر): همبرگری همیشه در لبهٔ راست. */
+        <Row style={{ justifyContent: 'space-between' }}>
+          {menuButton}
+          {titleBlock}
+          <Row gap={compact ? 6 : 10}>
+            {right}
+            {searchButton}
           </Row>
         </Row>
       )}

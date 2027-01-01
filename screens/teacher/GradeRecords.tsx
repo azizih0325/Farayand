@@ -5,9 +5,9 @@
  *
  * «سوابق ارزشیابی» — آرشیو کامل ارزشیابی توصیفی + کارنامهٔ ماهانه و سالانه
  * ------------------------------------------------------------------
- *  • انتخاب پایه/کلاس و سپس دانش‌آموز
- *  • آرشیو کامل ثبت‌ها (تاریخ، درس، سطح، توصیف عملکرد) با امکان حذف
- *  • کارنامهٔ ماهانه (هر ماه شمسی) و کارنامهٔ سالانه
+ *  • کارنامهٔ ماهانه: مهر، آبان، آذر، دی، بهمن، اسفند، فروردین، اردیبهشت، خرداد (همه قابل انتخاب)
+ *  • کارنامهٔ سالانه: نوبت اول (مهر تا پایان دی) و نوبت دوم (بهمن تا پایان خرداد)
+ *    میانگین ماه‌های هر نوبت، همان‌جا برای آن نوبت ثبت می‌شود.
  *  • خروجی PDF و تصویر برای هر دانش‌آموز، و کارنامهٔ گروهی کلاس
  */
 import React, { useMemo, useRef, useState } from 'react';
@@ -23,10 +23,10 @@ import { useStore } from '../../lib/store';
 import { toFa, shortDateLabel } from '../../lib/persian';
 import { useTourTarget } from '../../components/tour/registry';
 import {
-  LEVEL_COLORS, LEVELS_BEST_FIRST, faDateLabel, monthLabel, monthsWithData,
-  buildStudentReport, buildRosterReport, studentReportHtml, rosterReportHtml,
-  studentReportSvg, reportFileName, filterGrades, sortNewestFirst,
-  type StudentReport, type ReportMeta,
+  LEVEL_COLORS, LEVELS_BEST_FIRST, faDateLabel, buildStudentReport, buildRosterReport,
+  studentReportHtml, rosterReportHtml, studentReportSvg, reportFileName,
+  filterGrades, sortNewestFirst, reportMonthsForYear, TERMS,
+  type StudentReport, type ReportMeta, type TermFilter,
 } from '../../lib/teacher/gradeRecords';
 import { exportReportCardPdf, exportReportCardImage } from '../../lib/teacher/reportCardExport';
 import { APP_NAME } from '../../lib/brand';
@@ -48,18 +48,27 @@ export function GradeRecords({ onBack }: { onBack: () => void }) {
   const [studentId, setStudentId] = useState(students[0]?.id || '');
   const student = students.find((s) => s.id === studentId) || students[0];
 
-  const [mode, setMode] = useState<RangeMode>('year');
-  const months = useMemo(() => monthsWithData(data.grades, { studentId: student?.id }), [data.grades, student?.id]);
-  const [monthKey, setMonthKey] = useState(months[0] || '');
-  const activeMonth = months.includes(monthKey) ? monthKey : months[0] || '';
+  const [mode, setMode] = useState<RangeMode>('month');
+  const [monthKey, setMonthKey] = useState('');
+  const [term, setTerm] = useState<TermFilter>('term1');
 
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState('');
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const [rosterPreview, setRosterPreview] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const previewRef = useRef<any>(null);
 
   const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(''), 3800); };
+
+  /** ۹ ماه کارنامهٔ سال تحصیلی: مهر تا خرداد (با نام، نوبت و تعداد ثبت) */
+  const months = useMemo(
+    () => reportMonthsForYear(data.grades, data.academicYear, { studentId: student?.id }),
+    [data.grades, data.academicYear, student?.id],
+  );
+  /** ماه پیش‌فرض: نخستین ماهی که ثبت دارد، وگرنه مهر */
+  const defaultMonth = useMemo(() => (months.find((m) => m.count > 0) || months[0])?.key || '', [months]);
+  const activeMonthKey = months.some((m) => m.key === monthKey) ? monthKey : defaultMonth;
+  const activeMonth = months.find((m) => m.key === activeMonthKey);
 
   /** درس‌های ثبت‌شدهٔ این دانش‌آموز — ترتیب پایدار برای کارنامه */
   const subjectsOfStudent = useMemo(
@@ -83,26 +92,29 @@ export function GradeRecords({ onBack }: { onBack: () => void }) {
       grade: cls?.grade,
       grades: data.grades,
       subjects: subjectsOfStudent,
-      monthKey: mode === 'month' ? activeMonth : undefined,
-      year: mode === 'year' ? data.academicYear : undefined,
+      monthKey: mode === 'month' ? activeMonthKey : undefined,
+      term: mode === 'year' ? term : undefined,
+      year: data.academicYear,
     });
-  }, [student, cls, data.grades, data.academicYear, subjectsOfStudent, mode, activeMonth]);
+  }, [student, cls, data.grades, data.academicYear, subjectsOfStudent, mode, activeMonthKey, term]);
 
   const archive = useMemo(
     () => sortNewestFirst(filterGrades(data.grades, { studentId: student?.id })),
     [data.grades, student?.id],
   );
 
+  const activeTerm = TERMS.find((t) => t.id === term)!;
   const rangeLabel = mode === 'month'
-    ? (activeMonth ? monthLabel(activeMonth) : 'بدون ثبت')
-    : `سال تحصیلی ${toFa(data.academicYear || '—')}`;
+    ? (activeMonth ? activeMonth.label : '—')
+    : `${activeTerm.label} (${activeTerm.note})`;
   const reportTitle = mode === 'month' ? 'کارنامهٔ ماهانه' : 'کارنامهٔ سالانه';
+  const fileRange = mode === 'month' ? activeMonthKey : `${activeTerm.label}`;
 
   const doPdf = async () => {
     if (!report) return;
     setBusy('pdf');
     const html = studentReportHtml(report, metaBase(reportTitle, rangeLabel));
-    const name = reportFileName([reportTitle, report.studentName, mode === 'month' ? activeMonth : data.academicYear], 'pdf');
+    const name = reportFileName([reportTitle, report.studentName, fileRange], 'pdf');
     const res = await exportReportCardPdf(html, name);
     setBusy('');
     flash(res === 'printed' ? 'پنجرهٔ چاپ باز شد؛ «ذخیره به‌صورت PDF» را بزن' : res === 'saved' ? 'PDF ذخیره شد ✓' : res === 'shared' ? 'PDF آمادهٔ اشتراک‌گذاری است ✓' : 'ذخیرهٔ PDF انجام نشد');
@@ -112,7 +124,7 @@ export function GradeRecords({ onBack }: { onBack: () => void }) {
     if (!report) return;
     setBusy('png');
     const svg = studentReportSvg(report, metaBase(reportTitle, rangeLabel));
-    const name = reportFileName([reportTitle, report.studentName, mode === 'month' ? activeMonth : data.academicYear], 'png');
+    const name = reportFileName([reportTitle, report.studentName, fileRange], 'png');
     const res = await exportReportCardImage({ ref: previewRef.current, svg }, name);
     setBusy('');
     flash(res === 'saved' ? 'تصویر کارنامه ذخیره شد ✓' : res === 'shared' ? 'تصویر آمادهٔ اشتراک‌گذاری است ✓' : 'ذخیرهٔ تصویر انجام نشد');
@@ -123,11 +135,15 @@ export function GradeRecords({ onBack }: { onBack: () => void }) {
     setBusy('roster');
     const roster = buildRosterReport({
       cls, grades: data.grades,
-      monthKey: mode === 'month' ? activeMonth : undefined,
-      year: mode === 'year' ? data.academicYear : undefined,
+      monthKey: mode === 'month' ? activeMonthKey : undefined,
+      term: mode === 'year' ? term : undefined,
+      year: data.academicYear,
     });
-    const html = rosterReportHtml(roster, metaBase(mode === 'month' ? 'کارنامهٔ گروهی ماهانه' : 'کارنامهٔ گروهی سالانه', rangeLabel));
-    const name = reportFileName(['کارنامه-گروهی', cls.name, mode === 'month' ? activeMonth : data.academicYear], 'pdf');
+    const html = rosterReportHtml(roster, metaBase(
+      mode === 'month' ? 'کارنامهٔ گروهی ماهانه' : 'کارنامهٔ گروهی سالانه',
+      rangeLabel,
+    ));
+    const name = reportFileName(['کارنامه-گروهی', cls.name, fileRange], 'pdf');
     const res = await exportReportCardPdf(html, name);
     setBusy('');
     flash(res === 'printed' ? 'پنجرهٔ چاپ باز شد' : res === 'saved' ? 'کارنامهٔ گروهی ذخیره شد ✓' : res === 'shared' ? 'آمادهٔ اشتراک‌گذاری ✓' : 'ذخیره انجام نشد');
@@ -159,10 +175,11 @@ export function GradeRecords({ onBack }: { onBack: () => void }) {
             {!!student && (
               <>
                 {/* بازهٔ کارنامه */}
-                <SectionHeader icon="calendar-outline" title="بازهٔ کارنامه" subtitle="ماهانه یا کل سال تحصیلی" />
+                <SectionHeader icon="calendar-outline" title="بازهٔ کارنامه" subtitle={`سال تحصیلی ${toFa(data.academicYear || '—')}`} />
                 <Card>
+                  {/* ماهانه / سالانه */}
                   <Row gap={8}>
-                    {([['year', 'سالانه', 'calendar-number-outline'], ['month', 'ماهانه', 'calendar-outline']] as const).map(([m, label, icon]) => {
+                    {([['month', 'ماهانه', 'calendar-outline'], ['year', 'سالانه', 'calendar-number-outline']] as const).map(([m, label, icon]) => {
                       const on = mode === m;
                       return (
                         <Pressable key={m} onPress={() => setMode(m as RangeMode)} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }}
@@ -173,22 +190,52 @@ export function GradeRecords({ onBack }: { onBack: () => void }) {
                       );
                     })}
                   </Row>
+
+                  {/* کارنامهٔ ماهانه: مهر تا خرداد */}
                   {mode === 'month' && (
-                    months.length ? (
-                      <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7, marginTop: 11 }}>
-                        {months.map((mk) => {
-                          const on = mk === activeMonth;
+                    <>
+                      <T size={11.5} weight="700" color={theme.subtext} style={{ marginTop: 12, marginBottom: 7 }}>ماه را انتخاب کن (مهر تا خرداد)</T>
+                      <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7 }}>
+                        {months.map((m) => {
+                          const on = m.key === activeMonthKey;
                           return (
-                            <Pressable key={mk} onPress={() => setMonthKey(mk)} accessibilityRole="button" accessibilityLabel={monthLabel(mk)} accessibilityState={{ selected: on }}
-                              style={{ backgroundColor: on ? theme.primary : theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: on ? theme.primary : theme.border }}>
-                              <T size={11.5} weight="800" color={on ? '#fff' : theme.subtext}>{monthLabel(mk)}</T>
+                            <Pressable key={m.key} onPress={() => setMonthKey(m.key)} accessibilityRole="button"
+                              accessibilityLabel={`${m.label}${m.count ? `، ${m.count} ثبت` : '، بدون ثبت'}`} accessibilityState={{ selected: on }}
+                              style={{ backgroundColor: on ? theme.primary : theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: on ? theme.primary : (m.count ? theme.primary + '55' : theme.border) }}>
+                              <T size={11.5} weight="800" color={on ? '#fff' : (m.count ? theme.text : theme.muted)}>
+                                {`${m.name}${m.count ? ` • ${toFa(m.count)}` : ''}`}
+                              </T>
                             </Pressable>
                           );
                         })}
                       </View>
-                    ) : (
-                      <T size={12} color={theme.muted} style={{ marginTop: 10 }}>برای این دانش‌آموز ارزشیابی‌ای ثبت نشده است.</T>
-                    )
+                      <T size={11} color={theme.muted} style={{ marginTop: 9, lineHeight: 18 }}>
+                        {activeMonth ? `${activeMonth.label} • ${activeMonth.term === 1 ? 'نوبت اول' : 'نوبت دوم'} — عدد کنار نام ماه، تعداد ثبت‌های همان ماه است.` : ''}
+                      </T>
+                    </>
+                  )}
+
+                  {/* کارنامهٔ سالانه: نوبت اول و دوم */}
+                  {mode === 'year' && (
+                    <>
+                      <T size={11.5} weight="700" color={theme.subtext} style={{ marginTop: 12, marginBottom: 7 }}>نوبت تحصیلی</T>
+                      <Row gap={8}>
+                        {TERMS.map((t) => {
+                          const on = t.id === term;
+                          return (
+                            <Pressable key={t.id} onPress={() => setTerm(t.id)} accessibilityRole="button"
+                              accessibilityLabel={`${t.label} — ${t.note}`} accessibilityState={{ selected: on }}
+                              style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 14, backgroundColor: on ? theme.primarySoft : theme.cardAlt, borderWidth: 1, borderColor: on ? theme.primary : theme.border, alignItems: 'center' }}>
+                              <T size={13} weight="800" color={on ? theme.primary : theme.text}>{t.label}</T>
+                              <T size={10.5} color={on ? theme.primary : theme.muted} style={{ marginTop: 3 }}>{t.note}</T>
+                            </Pressable>
+                          );
+                        })}
+                      </Row>
+                      <T size={11} color={theme.muted} style={{ marginTop: 9, lineHeight: 18 }}>
+                        {`میانگین وزن ماه‌های ${activeTerm.note} در همین کارنامه برای ${activeTerm.label} ثبت می‌شود؛ سطح هر درس هم میانگین همان ماه‌ها است.`}
+                      </T>
+                    </>
                   )}
                 </Card>
 
@@ -208,34 +255,37 @@ export function GradeRecords({ onBack }: { onBack: () => void }) {
                         {`ثبت‌ها در این بازه: ${toFa(report.totalRecords)} • میانگین وزن: ${toFa(Math.round(report.averageWeight * 10) / 10)} از ۴`}
                       </T>
 
-                      {/* جدول کارنامه */}
-                      <View style={{ marginTop: 12 }}>
-                        {report.rows.length === 0 ? (
-                          <T size={12} color={theme.muted}>در این بازه ارزشیابی‌ای ثبت نشده است.</T>
-                        ) : report.rows.map((row) => (
-                          <View key={row.subject} style={{ backgroundColor: theme.cardAlt, borderRadius: 14, padding: 11, marginBottom: 8 }}>
-                            <Row style={{ justifyContent: 'space-between' }}>
-                              <T size={13.5} weight="800" style={{ flex: 1 }} numberOfLines={1}>{row.subject}</T>
-                              {row.level ? (
-                                <View style={{ backgroundColor: LEVEL_COLORS[row.level], borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-                                  <T size={11} weight="800" color="#fff">{row.level}</T>
-                                </View>
-                              ) : (
-                                <T size={11} color={theme.muted}>ثبت نشده</T>
+                      {report.rows.length === 0 ? (
+                        <T size={12} color={theme.muted} style={{ marginTop: 12 }}>
+                          {mode === 'month' ? 'در این ماه ارزشیابی‌ای ثبت نشده است.' : `در ${activeTerm.label} ارزشیابی‌ای ثبت نشده است.`}
+                        </T>
+                      ) : (
+                        <View style={{ marginTop: 12 }}>
+                          {report.rows.map((row) => (
+                            <View key={row.subject} style={{ backgroundColor: theme.cardAlt, borderRadius: 14, padding: 11, marginBottom: 8 }}>
+                              <Row style={{ justifyContent: 'space-between' }}>
+                                <T size={13.5} weight="800" style={{ flex: 1 }} numberOfLines={1}>{row.subject}</T>
+                                {row.level ? (
+                                  <View style={{ backgroundColor: LEVEL_COLORS[row.level], borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+                                    <T size={11} weight="800" color="#fff">{row.level}</T>
+                                  </View>
+                                ) : (
+                                  <T size={11} color={theme.muted}>ثبت نشده</T>
+                                )}
+                              </Row>
+                              {!!row.note && (
+                                <T size={11.5} color={theme.subtext} style={{ marginTop: 6, lineHeight: 19 }}>{row.note}</T>
                               )}
-                            </Row>
-                            {!!row.note && (
-                              <T size={11.5} color={theme.subtext} style={{ marginTop: 6, lineHeight: 19 }}>{row.note}</T>
-                            )}
-                            <Row style={{ justifyContent: 'space-between', marginTop: 6 }}>
-                              <T size={10.5} color={theme.muted}>{row.dateKey ? faDateLabel(row.dateKey) : ''}</T>
-                              <T size={10.5} color={row.trend > 0 ? '#0F7A38' : row.trend < 0 ? '#C42B31' : theme.muted}>
-                                {row.trend > 0 ? `▲ ${toFa(row.trend)}` : row.trend < 0 ? `▼ ${toFa(Math.abs(row.trend))}` : `${toFa(row.count)} ثبت`}
-                              </T>
-                            </Row>
-                          </View>
-                        ))}
-                      </View>
+                              <Row style={{ justifyContent: 'space-between', marginTop: 6 }}>
+                                <T size={10.5} color={theme.muted}>{row.dateKey ? faDateLabel(row.dateKey) : ''}</T>
+                                <T size={10.5} color={row.trend > 0 ? '#0F7A38' : row.trend < 0 ? '#C42B31' : theme.muted}>
+                                  {row.trend > 0 ? `▲ ${toFa(row.trend)}` : row.trend < 0 ? `▼ ${toFa(Math.abs(row.trend))}` : `${toFa(row.count)} ثبت`}
+                                </T>
+                              </Row>
+                            </View>
+                          ))}
+                        </View>
+                      )}
 
                       <View style={{ backgroundColor: theme.primarySoft, borderRadius: 14, padding: 11, marginTop: 4 }}>
                         <T size={12} weight="700" color={theme.primary} style={{ lineHeight: 20 }}>{report.summary}</T>
@@ -294,16 +344,12 @@ export function GradeRecords({ onBack }: { onBack: () => void }) {
                     </>
                   )}
                 </Card>
-              </>
-            )}
 
-            {!!student && (
-              <>
-                <Pressable onPress={() => setRosterPreview(true)} accessibilityRole="button" accessibilityLabel="راهنمای کارنامه"
+                <Pressable onPress={() => setHelpOpen(true)} accessibilityRole="button" accessibilityLabel="راهنمای کارنامه"
                   style={{ marginTop: 16, flexDirection: 'row-reverse', alignItems: 'center', gap: 9, backgroundColor: theme.cardAlt, borderRadius: 14, padding: 12 }}>
                   <Ionicons name="information-circle-outline" size={18} color={theme.primary} />
                   <T size={11.5} color={theme.subtext} style={{ flex: 1, lineHeight: 19 }}>
-                    {`کارنامه‌ها با نام «${APP_NAME}» و نام معلم و مدرسهٔ ثبت‌شده در پروفایل ساخته می‌شوند. برای تغییر آن‌ها به «پروفایل معلم» و «مدیریت سال تحصیلی» برو.`}
+                    {`کارنامه‌ها با نام «${APP_NAME}» و نام معلم و مدرسهٔ ثبت‌شده در «مدیریت سال تحصیلی» ساخته می‌شوند.`}
                   </T>
                 </Pressable>
               </>
@@ -312,11 +358,11 @@ export function GradeRecords({ onBack }: { onBack: () => void }) {
         )}
       </ScrollView>
 
-      <Sheet visible={rosterPreview} onClose={() => setRosterPreview(false)} title="کارنامه چگونه ساخته می‌شود؟">
+      <Sheet visible={helpOpen} onClose={() => setHelpOpen(false)} title="کارنامه چگونه ساخته می‌شود؟">
         <T size={12.5} color={theme.subtext} style={{ lineHeight: 22, marginBottom: 10 }}>
-          {'کارنامهٔ ماهانه: فقط ثبت‌های همان ماه شمسی را نشان می‌دهد.\nکارنامهٔ سالانه: همهٔ ثبت‌های سال تحصیلی انتخاب‌شده را جمع می‌کند.\nستون‌ها: مواد درسی، سطح عملکردی، توصیف عملکرد معلم و پیشنهاد متناسب با همان سطح.\nخروجی PDF برای چاپ A4 و خروجی تصویر برای ارسال به خانواده یا نگه‌داری در پروندهٔ دانش‌آموز است.'}
+          {'کارنامهٔ ماهانه: یکی از ۹ ماه مهر، آبان، آذر، دی، بهمن، اسفند، فروردین، اردیبهشت و خرداد را انتخاب می‌کنی و فقط ثبت‌های همان ماه دیده می‌شود.\nکارنامهٔ سالانه: نوبت اول (مهر تا پایان دی) یا نوبت دوم (بهمن تا پایان خرداد)؛ میانگین وزن ماه‌های همان نوبت در کارنامه ثبت می‌شود.\nستون‌ها: مواد درسی، سطح عملکردی، توصیف عملکرد معلم و پیشنهاد متناسب با همان سطح.\nخروجی PDF برای چاپ A4 و خروجی تصویر برای ارسال به خانواده یا نگه‌داری در پروندهٔ دانش‌آموز است.'}
         </T>
-        <Button label="متوجه شدم" icon="checkmark" onPress={() => setRosterPreview(false)} />
+        <Button label="متوجه شدم" icon="checkmark" onPress={() => setHelpOpen(false)} />
       </Sheet>
     </View>
   );

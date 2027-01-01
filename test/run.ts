@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { existsSync, readdirSync } from 'node:fs';
 import { toJalali, toGregorian, toEn, jalaliKey, todayKeyJ } from '../lib/persian';
-import { monthKeyOf, monthLabel, monthsWithData, buildStudentReport, buildRosterReport, studentReportHtml, studentReportSvg, rosterReportHtml, reportFileName } from '../lib/teacher/gradeRecords';
+import { monthKeyOf, monthLabel, monthsWithData, reportMonthsForYear, filterGrades, sortNewestFirst, termOfMonth, inTerm, TERMS, buildStudentReport, buildRosterReport, studentReportHtml, studentReportSvg, rosterReportHtml, reportFileName } from '../lib/teacher/gradeRecords';
 import { alarmDate, upcomingAlarms } from '../lib/alarmMath';
 import { filterYear, inYear } from '../lib/yearFilter';
 import { parseHash, toHash, TAB_COUNT } from '../lib/router';
@@ -1452,7 +1452,8 @@ test('پیوندهای رسمی معلمانه‌ها در «مرجع واحد»
   // نشانی‌ها نباید پارامتر ردیابی داشته باشند
   assert.ok(!/instagram\.com\/[^'"?]+\?/.test(socialSrc), 'پارامتر اضافی در نشانی اینستاگرام مانده است');
   assert.ok(!socialSrc.includes('T.me') && !socialSrc.includes('http://'), 'تلگرام باید https و t.me (حروف کوچک) باشد');
-  assert.ok(/from '\.\.\/\.\.\/lib\/social'/.test(aboutSrc), 'صفحهٔ درباره ما باید از lib/social بخواند');
+  // به‌دستور کاربر بخش «راه‌های ارتباطی» از صفحهٔ درباره ما حذف شد؛ مرجع واحد همچنان lib/social است.
+  assert.ok(!/CONTACT_LINKS/.test(aboutSrc), 'بخش راه‌های ارتباطی نباید در درباره ما بماند');
   // نام و شناسهٔ کاربری هر دو شبکه + ایمیل و سیویلیکا در مرجع واحد
   assert.ok(socialSrc.includes('اینستاگرام') && socialSrc.includes('تلگرام معلمانه‌ها'), 'نام شبکه‌ها کامل نیست');
   assert.ok(socialSrc.includes("handle: 'barnameh0325'") && socialSrc.includes("handle: 'farayand_edu'"), 'شناسهٔ کاربری نادرست است');
@@ -1470,10 +1471,12 @@ test('درباره ما: امکانات برنامه، توسعه‌دهنده �
   assert.ok(src.includes('FEATURES') && src.includes('امکانات برنامه'), 'بخش امکانات برنامه نیست');
   assert.ok(src.includes('ارزشیابی توصیفی') && src.includes('سوابق و کارنامه'), 'امکانات کلیدی معرفی نشده‌اند');
   assert.ok(src.includes('توسعه‌دهنده'), 'بخش توسعه‌دهنده نیست');
-  assert.ok(src.includes('راه‌های ارتباطی'), 'بخش راه‌های ارتباطی نیست');
-  assert.ok(src.includes("require('../../assets/avatar.png')"), 'عکس توسعه‌دهنده نیست');
   assert.ok(src.includes("require('../../assets/icon-256.png')"), 'نشان برنامه نیست');
-  assert.ok(src.includes('CONTACT_LINKS') && src.includes('CONTACT_EMAIL') && src.includes('CIVILICA_URL'), 'مخاطبین از مرجع واحد خوانده نمی‌شوند');
+  // به‌دستور کاربر: عکس توسعه‌دهنده، جملهٔ مدارک تحصیلی و بخش راه‌های ارتباطی کامل حذف شدند
+  assert.ok(!src.includes('avatar.png'), 'عکس توسعه‌دهنده باید حذف شده باشد');
+  assert.ok(!src.includes('کارشناس علوم تربیتی'), 'جملهٔ مدارک تحصیلی باید حذف شده باشد');
+  assert.ok(!src.includes('راه‌های ارتباطی'), 'بخش راه‌های ارتباطی باید حذف شده باشد');
+  assert.ok(!src.includes('CONTACT_LINKS') && !src.includes('CIVILICA_URL') && !src.includes('CONTACT_EMAIL'), 'متن‌های زیر راه‌های ارتباطی باید حذف شده باشند');
   const more = readFileSync('screens/teacher/MoreTeacher.tsx', 'utf8');
   assert.ok(more.includes('درباره ما'), 'برچسب منوی بیشتر به‌روز نشده');
 });
@@ -5572,6 +5575,45 @@ test('سوابق ارزشیابی: کارنامهٔ ماهانه و سالانه
 
   // ماه‌های دارای داده
   assert.deepEqual(monthsWithData(grades, { studentId: 's1' }), ['1405-09', '1405-08']);
+
+  // ۹ ماه کارنامه: مهر تا خرداد، همه قابل انتخاب، با سال درست و نوبت
+  const months = reportMonthsForYear(grades, '1405-1406', { studentId: 's1' });
+  assert.deepEqual(months.map((m) => m.name), ['مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند', 'فروردین', 'اردیبهشت', 'خرداد'], 'ماه‌های کارنامه باید مهر تا خرداد باشند');
+  assert.equal(months[0].key, '1405-07');
+  assert.equal(months[5].key, '1405-12');
+  assert.equal(months[6].key, '1406-01', 'فروردین باید در سال دوم تحصیلی باشد');
+  assert.deepEqual(months.map((m) => m.term), [1, 1, 1, 1, 2, 2, 2, 2, 2], 'نوبت هر ماه درست نیست');
+  assert.equal(months.find((m) => m.key === '1405-09')!.count, 2);
+  assert.equal(months.find((m) => m.key === '1405-07')!.count, 0, 'ماه بدون ثبت باید صفر باشد');
+
+  // نوبت اول: مهر تا پایان دی — میانگین همین ماه‌ها ثبت می‌شود
+  const term1 = buildStudentReport({ student, grades, subjects: ['ریاضی', 'فارسی'], term: 'term1', year: '1405-1406' });
+  assert.deepEqual(
+    sortNewestFirst(filterGrades(grades, { studentId: 's1', term: 'term1' })).map((g) => g.id),
+    ['g2', 'g1', 'g3'],
+    'نوبت اول باید مهر تا دی را بگیرد',
+  );
+  assert.equal(term1.totalRecords, 3);
+  // میانگین وزن نوبت اول: خوب(۳) + خیلی خوب(۴) روی دو درس = ۳٫۵
+  assert.equal(Math.round(term1.averageWeight * 10) / 10, 3.5, 'میانگین وزن نوبت اول درست نیست');
+
+  // نوبت دوم: بهمن تا پایان خرداد (ثبت بهمن و اردیبهشت)
+  const term2Grades = [
+    ...grades,
+    { id: 'g5', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'descriptive' as const, value: 'قابل قبول', dateKey: '1405/11/08', note: '', year: '1405-1406' },
+    { id: 'g6', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'descriptive' as const, value: 'خوب', dateKey: '1406/02/20', note: '', year: '1405-1406' },
+  ];
+  const term2 = buildStudentReport({ student, grades: term2Grades, subjects: ['ریاضی', 'فارسی'], term: 'term2', year: '1405-1406' });
+  assert.equal(term2.totalRecords, 2, 'نوبت دوم باید فقط بهمن تا خرداد را بگیرد');
+  const t2Math = term2.rows.find((r) => r.subject === 'ریاضی')!;
+  assert.equal(t2Math.level, 'خوب', 'آخرین سطح نوبت دوم باید سطح کارنامه باشد');
+  assert.equal(t2Math.trend, 1, 'روند نوبت دوم از قابل قبول به خوب باید ۱ باشد');
+  assert.equal(term2.rows.find((r) => r.subject === 'فارسی')!.level, null, 'فارسی در نوبت دوم ثبت نشده');
+  assert.equal(Math.round(term2.averageWeight * 10) / 10, 3, 'میانگین وزن نوبت دوم درست نیست');
+  // نماي کلاسی هم نوبت را رعایت می‌کند
+  const rosterT1 = buildRosterReport({ cls: { id: 'c1', name: 'سوم الف', grade: 'سوم', students: [{ id: 's1', name: 'علی' }, { id: 's2', name: 'رضا' }] }, grades, term: 'term1', year: '1405-1406' });
+  assert.equal(rosterT1.rows[0].levels['ریاضی'], 'خوب');
+  assert.equal(rosterT1.term, 'term1');
 });
 
 test('سوابق ارزشیابی: نمای کلاسی و خروجی PDF و تصویر برای هر دانش‌آموز ساخته می‌شود', () => {
@@ -5609,6 +5651,19 @@ test('سوابق ارزشیابی: صفحه، خروجی PDF/تصویر و مس�
   for (const part of ['سوابق ارزشیابی', 'کارنامهٔ ماهانه', 'کارنامهٔ سالانه', 'exportReportCardPdf', 'exportReportCardImage', 'doRosterPdf', 'آرشیو کامل']) {
     assert.ok(screen.includes(part), `صفحهٔ سوابق بخش «${part}» را ندارد`);
   }
+  // ۹ ماه قابل انتخاب از مهر تا خرداد، و انتخاب نوبت اول/دوم
+  assert.ok(screen.includes('reportMonthsForYear'), 'ماه‌های کارنامه از منطق مشترک ساخته نمی‌شوند');
+  assert.ok(screen.includes('ماه را انتخاب کن'), 'انتخاب ماه در صفحه نیست');
+  assert.ok(screen.includes('TERMS.map'), 'انتخاب نوبت اول/دوم در صفحه نیست');
+  assert.ok(screen.includes("term: mode === 'year' ? term : undefined"), 'نوبت به منطق کارنامه پاس داده نمی‌شود');
+  // نوبت‌ها: مهر تا دی و بهمن تا خرداد
+  assert.deepEqual(TERMS.map((t) => t.label), ['نوبت اول', 'نوبت دوم']);
+  assert.equal(TERMS[0].note, 'مهر تا پایان دی');
+  assert.equal(TERMS[1].note, 'بهمن تا پایان خرداد');
+  for (const m of [7, 8, 9, 10]) assert.equal(termOfMonth(m), 1, `ماه ${m} باید نوبت اول باشد`);
+  for (const m of [11, 12, 1, 2, 3]) assert.equal(termOfMonth(m), 2, `ماه ${m} باید نوبت دوم باشد`);
+  assert.ok(inTerm('1405-10', 'term1') && !inTerm('1405-11', 'term1'), 'مرز نوبت اول (پایان دی) درست نیست');
+  assert.ok(inTerm('1406-03', 'term2') && !inTerm('1406-04', 'term2'), 'مرز نوبت دوم (پایان خرداد) درست نیست');
   assert.ok(existsSync('lib/teacher/reportCardExport.ts') && existsSync('lib/teacher/reportCardExport.web.ts'), 'خروجی PDF/تصویر دو نسخه‌ای نیست');
   const native = readFileSync('lib/teacher/reportCardExport.ts', 'utf8');
   assert.ok(native.includes('Print.printToFileAsync'), 'PDF نیتیو با expo-print ساخته نمی‌شود');
@@ -5639,26 +5694,28 @@ test('سال تحصیلی: ثبت اطلاعات مدرسه، مدیر و معل
   assert.ok(/left:\s*fabLeft/.test(controls), 'دکمهٔ شناور باید سمت چپ باشد');
 });
 
-test('هدر: همبرگری فقط در خانه سمت راست است و در بقیهٔ صفحه‌ها به جای قبلی برمی‌گردد', () => {
+test('هدر: همبرگری همیشه سمت راست است؛ در صفحه‌های داخلی (دارای بازگشت) جای بازگشت عوض می‌شود', () => {
   const header = readFileSync('components/Header.tsx', 'utf8');
   assert.ok(!header.includes('help-circle-outline'), 'آیکون علامت سؤال باید حذف شده باشد');
-  // در حالت خانه: منو فرزند اول Row است (Row با row-reverse → راست‌ترین)
-  const homeBlock = header.slice(header.indexOf('{showMenuRight ? ('), header.indexOf('/* بقیهٔ صفحه‌ها'));
+  // خانه: منو فرزند اول Row است (Row با row-reverse → راست‌ترین)
+  const homeBlock = header.slice(header.indexOf('{showMenuRight ? ('), header.indexOf(') : innerPage ? ('));
   assert.ok(homeBlock.includes('{menuButton}'), 'دکمهٔ منو در چیدمان خانه نیست');
   assert.ok(homeBlock.indexOf('{menuButton}') < homeBlock.indexOf('{titleBlock}'), 'در خانه منو باید پیش از عنوان (راست‌تر) باشد');
-  // در بقیهٔ صفحه‌ها: بازگشت راست‌ترین و منو در سمت چپ (آخرین فرزند)
-  const otherBlock = header.slice(header.indexOf('/* بقیهٔ صفحه‌ها'));
-  assert.ok(otherBlock.indexOf('{backButton}') < otherBlock.indexOf('{menuButton}'), 'در سایر صفحه‌ها منو باید سمت چپ باشد');
-  assert.ok(otherBlock.lastIndexOf('{menuButton}') > otherBlock.indexOf('{searchButton}'), 'منو در جای قبلی خود (انتهای سمت چپ) نیست');
-  // فقط خانه menuRight را می‌فرستد
-  const home = readFileSync('screens/teacher/TeacherHome.tsx', 'utf8');
-  assert.ok(home.includes('menuRight'), 'صفحهٔ خانه باید menuRight بفرستد');
-  const screensDir = readdirSync('screens', { recursive: true }).filter((f: any) => String(f).endsWith('.tsx'));
-  for (const f of screensDir) {
-    const src = readFileSync(`screens/${f}`, 'utf8');
-    if (src.includes('menuRight') && !String(f).includes('TeacherHome')) {
-      assert.fail(`صفحهٔ ${f} نباید menuRight بفرستد`);
-    }
+  // تب‌های اصلی (کلاس‌ها، ابزارها، دستیار، بیشتر): بدون بازگشت → همبرگری هم راست می‌ماند
+  const tabBlock = header.slice(header.indexOf('/* تب‌های اصلی'), header.lastIndexOf('</Row>'));
+  assert.ok(tabBlock.includes('{menuButton}'), 'در تب‌های اصلی دکمهٔ منو نیست');
+  assert.ok(tabBlock.indexOf('{menuButton}') < tabBlock.indexOf('{titleBlock}'), 'در تب‌های اصلی منو باید سمت راست باشد');
+  assert.ok(tabBlock.indexOf('{menuButton}') < tabBlock.indexOf('{searchButton}'), 'در تب‌های اصلی منو باید پیش از جست‌وجو (راست‌تر) باشد');
+  // صفحه‌های داخلی: بازگشت راست‌ترین و منو در سمت چپ
+  const backBlock = header.slice(header.indexOf(') : innerPage ? ('), header.indexOf('/* تب‌های اصلی'));
+  assert.ok(backBlock.indexOf('{backButton}') < backBlock.indexOf('{menuButton}'), 'در صفحه‌های داخلی منو باید سمت چپ باشد');
+  // شرط: منو در هر صفحه‌ای که بازگشت ندارد راست می‌نشیند
+  assert.ok(header.includes('const showMenuRight = !!menuRight || !onBack;'), 'شرط راست‌نشستن همبرگری درست نیست');
+  // صفحه‌ها: تب‌های اصلی هیچ‌کدام onBack نمی‌فرستند (پس منو راست می‌ماند)
+  for (const f of ['screens/teacher/MyClass.tsx', 'screens/teacher/EdTools.tsx', 'screens/teacher/AiAssistant.tsx', 'screens/teacher/MoreTeacher.tsx']) {
+    const src = readFileSync(f, 'utf8');
+    const headerTag = src.slice(src.indexOf('<Header'), src.indexOf('/>', src.indexOf('<Header')) + 2);
+    assert.ok(!/\bonBack=/.test(headerTag), `${f}: تب اصلی نباید onBack داشته باشد وگرنه منو به چپ می‌رود`);
   }
 });
 
