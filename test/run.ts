@@ -99,7 +99,8 @@ import {
 
 /* ---- فاز ۱: زیرساخت AI سمت سرور (اورکستریتور، اعتبارسنجی، نرخ، کلیدها، endpoint) ---- */
 import { validateChatRequest, LIMITS as AI_LIMITS } from '../server/ai/validate';
-import { rateLimit, resetRateLimit, normalizeDeviceId } from '../server/ai/rateLimit';
+import { rateLimit, resetRateLimit, normalizeDeviceId, rateLimitGlobal } from '../server/ai/rateLimit';
+import { globalRateEnabled, redisConfig, activeStore, resetRateStore } from '../server/ai/rateStore';
 import { platformKeys, resetKeysFeedCache } from '../server/ai/keys';
 import { runChat } from '../server/ai/orchestrator';
 import chatHandler from '../api/ai/chat';
@@ -6405,4 +6406,137 @@ test('ورک‌فلو‌ی پایش: زمان‌بندی روزانه، بی‌�
   const secrets = [...wf.matchAll(/secrets\.([A-Z_]+)/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(secrets)], ['GITHUB_TOKEN'], 'ورک‌فلو نباید سکرت اختصاصی بخواهد');
   assert.ok(!/AIza|gsk_|Bearer [A-Za-z0-9]/.test(wf), 'نباید هیچ کلیدی در ورک‌فلو باشد');
+});
+
+/* ------------------- سقف جهانی نرخ (Redis / Upstash) ------------------- */
+
+test('سقف جهانی: بدون Redis بی‌صدا به حافظه برمی‌گردد و چیزی نمی‌شکند', async () => {
+  delete (process as any).env.UPSTASH_REDIS_REST_URL;
+  delete (process as any).env.UPSTASH_REDIS_REST_TOKEN;
+  resetRateStore();
+  resetRateLimit();
+  assert.equal(globalRateEnabled(), false, 'بدون env نباید سقف جهانی فعال باشد');
+  assert.equal(redisConfig(), null);
+  assert.equal(activeStore().kind, 'memory');
+  assert.equal(await rateLimitGlobal('198.51.100.30', 'device-global-01', 'chat'), null,
+    'بدون انبار مشترک باید null برگردد تا مسیر حافظه‌ای برود');
+  // مسیر حافظه‌ای همچنان کار می‌کند
+  assert.ok(rateLimit('198.51.100.30', 'device-global-01').ok);
+  resetRateLimit();
+});
+
+test('سقف جهانی: با Redis، پنجرهٔ لغزان اعمال می‌شود و تازه‌واردِ مسدودشده شمرده نمی‌شود', async () => {
+  const origFetch = (globalThis as any).fetch;
+  (process as any).env.UPSTASH_REDIS_REST_URL = 'https://redis.example.test';
+  (process as any).env.UPSTASH_REDIS_REST_TOKEN = 'test-token';
+  (process as any).env.RATE_LIMIT_DEVICE_MINUTE = '2';
+  resetRateStore();
+
+  // شبیه‌ساز سادهٔ ZSET: کلید → آرایهٔ [member, score]
+  const z = new Map<string, Array<[string, number]>>();
+  const calls: string[][] = [];
+  (globalThis as any).fetch = async (_url: any, init: any) => {
+    const cmds = JSON.parse(init.body);
+    const results: any[] = [];
+    for (const c of cmds) {
+      const [op, key, a, b] = c as any[];
+      calls.push(c.map(String));
+      const set = z.get(key) || [];
+      if (op === 'ZREMRANGEBYSCORE') {
+        const keep = set.filter(([, s]) => s > Number(b));
+        z.set(key, keep);
+        results.push(keep.length);
+      } else if (op === 'ZCARD') {
+        results.push(set.length);
+      } else if (op === 'ZADD') {
+        set.push([String(b), Number(a)]);
+        z.set(key, set);
+        results.push(1);
+      } else if (op === 'PEXPIRE') {
+        results.push(1);
+      } else if (op === 'ZRANGE') {
+        results.push(set.length ? [set[set.length - 1][0], String(set[set.length - 1][1])] : []);
+      } else if (op === 'ZREM') {
+        const idx = set.findIndex(([m]) => m === String(a));
+        if (idx >= 0) set.splice(idx, 1);
+        results.push(1);
+      } else if (op === 'PTTL') {
+        results.push(30_000);
+      } else {
+        results.push(null);
+      }
+    }
+    return new Response(JSON.stringify(results.map((r) => ({ result: r }))), { status: 200 });
+  };
+
+  assert.equal(globalRateEnabled(), true, 'با env باید سقف جهانی فعال شود');
+  assert.equal(activeStore().kind, 'redis');
+  const ip = '198.51.100.31';
+  const dev = 'device-global-02';
+  const r1 = await rateLimitGlobal(ip, dev, 'chat');
+  const r2 = await rateLimitGlobal(ip, dev, 'chat');
+  assert.ok(r1 && r1.ok, 'درخواست اول باید مجاز باشد');
+  assert.ok(r2 && r2.ok, 'درخواست دوم باید مجاز باشد');
+  const r3 = await rateLimitGlobal(ip, dev, 'chat');
+  assert.ok(r3 && !r3.ok, 'درخواست سوم باید مسدود شود');
+  if (r3 && !r3.ok) {
+    assert.equal(r3.layer, 'device', 'لایه باید دستگاه باشد');
+    assert.equal(r3.scope, 'minute', 'سقف باید دقیقه‌ای باشد');
+    assert.ok(r3.retryAfterSec > 0, 'زمان انتظار لازم است');
+    assert.ok(r3.message.includes('دقیقه'), 'پیام فارسی درست نیست');
+  }
+  // تازه‌واردِ مسدودشده نباید در شمارش بماند → بعد از برداشتن سقف، دو درخواست مجاز است
+  (process as any).env.RATE_LIMIT_DEVICE_MINUTE = '3';
+  const r4 = await rateLimitGlobal(ip, dev, 'chat');
+  assert.ok(r4 && r4.ok, 'پس از افزایش سقف باید یک جا باز شده باشد (عضو مسدودشده حذف شده)');
+
+  // خطای Redis → بی‌صدا null (تا مسیر حافظه‌ای کار کند)
+  (globalThis as any).fetch = async () => new Response('down', { status: 503 });
+  resetRateStore();
+  const failed = await rateLimitGlobal('198.51.100.32', 'device-global-03', 'chat');
+  assert.equal(failed, null, 'خطای Redis باید بی‌صدا به حافظه برگردد');
+  assert.equal(activeStore().kind, 'memory', 'تا ۳۰ ثانیه نباید دوباره سراغ Redis رفت');
+
+  (globalThis as any).fetch = origFetch;
+  delete (process as any).env.UPSTASH_REDIS_REST_URL;
+  delete (process as any).env.UPSTASH_REDIS_REST_TOKEN;
+  delete (process as any).env.RATE_LIMIT_DEVICE_MINUTE;
+  resetRateStore();
+  resetRateLimit();
+  assert.ok(calls.length > 0, 'باید با انبار مشترک حرف زده باشد');
+});
+
+test('سقف جهانی: دستورها/کلید‌ها از یک الگوی ثابت و بی‌دادهٔ شخصی می‌آیند', () => {
+  const store = readFileSync('server/ai/rateStore.ts', 'utf8');
+  assert.ok(store.includes('UPSTASH_REDIS_REST_URL') && store.includes('UPSTASH_REDIS_REST_TOKEN'), 'env آپستاش خوانده نمی‌شود');
+  assert.ok(store.includes('KV_REST_API_URL'), 'پشتیبانی Vercel KV لازم است');
+  assert.ok(store.includes('ZREMRANGEBYSCORE') && store.includes('ZCARD') && store.includes('ZADD'), 'پنجرهٔ لغزان ZSET پیاده نشده');
+  assert.ok(store.includes('AbortSignal.timeout') || store.includes('timeout'), 'مهلت درخواست لازم است');
+  assert.ok(!/AIza|gsk_|Bearer [A-Za-z0-9]{8}/.test(store), 'نباید هیچ کلیدی در ماژول باشد');
+
+  const rl = readFileSync('server/ai/rateLimit.ts', 'utf8');
+  assert.ok(rl.includes("from './rateStore'"), 'rateLimit باید به انبار مشترک وصل باشد');
+  for (const f of ['api/ai/analyze.ts', 'api/ai/import.ts', 'api/img.ts']) {
+    const src = readFileSync(f, 'utf8');
+    assert.ok(src.includes('rateLimitGlobal'), `${f} باید سقف جهانی را امتحان کند`);
+    assert.ok(src.includes('?? rateLimit('), `${f} باید پشتیبان حافظه‌ای داشته باشد`);
+  }
+  const orch = readFileSync('server/ai/orchestrator.ts', 'utf8');
+  assert.ok(orch.includes('export async function precheckChat'), 'precheckChat باید async باشد');
+  assert.ok(orch.includes('await rateLimitGlobal'), 'مسیر چت باید سقف جهانی را صدا بزند');
+  const chat = readFileSync('api/ai/chat.ts', 'utf8');
+  assert.ok(chat.includes('await precheckChat'), 'handler باید precheckChat را await کند');
+  assert.ok(chat.includes('rateLimit: { global'), 'گزارش GET باید وضعیت سقف جهانی را بگوید');
+});
+
+test('پایش روزانه بی‌آزار است: Issue یکتا، کامنت به‌جای Issue تازه، خاموشی خودکار', () => {
+  const wf = readFileSync('.github/workflows/ai-gateway-watch.yml', 'utf8');
+  assert.ok(wf.includes('gateway-down'), 'برچسب یکتای Issue لازم است');
+  assert.ok(wf.includes('--label gateway-down'), 'Issue باید با برچسب یکتا ساخته شود');
+  assert.ok(wf.includes('--body-file issue.md'), 'متن Issue باید از فایل بیاید (نه رشتهٔ چندخطی)');
+  assert.ok(wf.includes('gh issue comment'), 'روزهای بعد باید کامنت بخورد نه Issue تازه');
+  assert.ok(wf.includes('خاموشی خودکار') && wf.includes('cron'), 'خاموشی خودکار زمان‌بندی لازم است');
+  assert.ok(wf.includes('-ge 3'), 'آستانهٔ ۳ روز خرابی پیوسته لازم است');
+  assert.ok(wf.includes('gh run list'), 'شمردن خرابی‌های پیوسته لازم است');
+  assert.ok(wf.includes('پس از برگشتن درگاه'), 'پیام راهنمای فعال‌سازی دوباره لازم است');
 });

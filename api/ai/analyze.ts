@@ -7,7 +7,7 @@
  * /api/ai/chat به‌صورت SSE جریان می‌دهد — بدون هیچ کلیدی در مرورگر.
  */
 import { checkKey } from '../../server/ai/validate';
-import { rateLimit } from '../../server/ai/rateLimit';
+import { rateLimit, rateLimitGlobal } from '../../server/ai/rateLimit';
 import { extractText, MAX_ATTACH_BYTES } from '../../server/ai/extract';
 import { runChat, type SseEvent } from '../../server/ai/orchestrator';
 
@@ -68,9 +68,9 @@ export default async function handler(req: Req, res: Res): Promise<void> {
     return;
   }
 
-  const rl = rateLimit(clientIp(req), deviceIdOf(req), 'heavy');
+  const rl = (await rateLimitGlobal(clientIp(req), deviceIdOf(req), 'heavy')) ?? rateLimit(clientIp(req), deviceIdOf(req), 'heavy');
   if (!rl.ok) {
-    res.status(429).json({ ok: false, code: 'limit', message: 'درخواست‌ها زیاد شده است؛ کمی بعد دوباره تلاش کن.', retryAfterSec: rl.retryAfterSec });
+    res.status(429).json({ ok: false, code: 'limit', message: rl.message, retryAfterSec: rl.retryAfterSec, limitScope: rl.scope, limitLayer: rl.layer });
     return;
   }
 

@@ -11,7 +11,7 @@ import type { EngineName } from '../../lib/teacher/aiErrors';
 import { sanitizeAiText } from '../../lib/teacher/textSanitize';
 import { platformKeys } from './keys';
 import { envExtraKeys, EXTRA_PROVIDERS } from './providers';
-import { rateLimit } from './rateLimit';
+import { rateLimit, rateLimitGlobal } from './rateLimit';
 import { validateChatRequest, type ChatRequest } from './validate';
 import { keyTail, type KeyHealthUpdate } from '../../lib/teacher/aiKey';
 
@@ -32,7 +32,7 @@ export type SseEvent =
 export type Precheck = { ok: true; input: ChatRequest } | { ok: false; status: number; payload: Record<string, unknown> };
 
 /** اعتبارسنجی + محدودیت نرخ، پیش از باز کردن جریان SSE */
-export function precheckChat(body: unknown, ip: string, deviceId?: string | null): Precheck {
+export async function precheckChat(body: unknown, ip: string, deviceId?: string | null): Promise<Precheck> {
   const input = validateChatRequest(body);
   if (!input.ok) {
     return {
@@ -41,8 +41,10 @@ export function precheckChat(body: unknown, ip: string, deviceId?: string | null
       payload: { ok: false, code: 'unknown', message: 'درخواست نامعتبر است؛ لطفاً دوباره بنویس.', errors: input.errors.slice(0, 6) },
     };
   }
-  // سقف هوشمند: لایهٔ دستگاه (منصفانه برای هر معلم) + لایهٔ شبکه (ترمز ضد سوءاستفاده)
-  const rl = rateLimit(ip, deviceId, 'chat');
+  // سقف هوشمند: لایهٔ دستگاه (منصفانه برای هر معلم) + لایهٔ شبکه (ترمز ضد سوءاستفاده).
+  // اگر انبار مشترک (Redis/KV) تنظیم شده باشد، سقف واقعاً بین همهٔ نمونه‌ها مشترک است؛
+  // وگرنه بی‌صدا همان حافظهٔ نمونه به کار می‌رود.
+  const rl = (await rateLimitGlobal(ip, deviceId, 'chat')) ?? rateLimit(ip, deviceId, 'chat');
   if (!rl.ok) {
     return {
       ok: false,

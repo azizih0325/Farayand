@@ -6,6 +6,13 @@
 # می‌زند (به‌علاوه یک Issue می‌سازد/باز نگه می‌دارد).
 #
 # بدون هیچ Secret: فقط چند درخواست GET به نشانی‌های عمومی خودِ برنامه.
+#
+# 「بی‌آزار」 بودن (تصمیم معلم، ۱۱ دی ۱۴۰۵): اگر درگاه چند روز پشت سر هم خراب بماند،
+# نباید هر روز Issue تکراری بسازد یا ایمیل بفرستد. پس:
+#   • Issue یکتا با برچسب `gateway-down` — تا وقتی باز است فقط کامنت می‌خورد (نه Issue تازه).
+#   • پس از ۳ روز پیوستهٔ خرابی، خودِ پایش «خودکار خاموش» می‌شود: یک بار در Issue
+#     می‌نویسد و `schedule` را در همین فایل غیرفعال می‌کند (کامیت با GITHUB_TOKEN).
+#   • با اولین اجرای سالم، برچسب خاموشی برداشته و Issue بسته می‌شود.
 name: پایش درگاه هوش مصنوعی
 
 on:
@@ -104,16 +111,59 @@ jobs:
           echo "::error title=درگاه هوش مصنوعی مشکل دارد::$(cat reason.txt)"
           exit 1
 
+      - name: شمردن روزهای پیوستهٔ خرابی (برای خاموشی خودکار)
+        id: streak
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          # کامنت‌های امروز و قبل را از Issue یکتا می‌شماریم؛ راه ساده‌تر و مطمئن‌تر:
+          # تاریخچهٔ اجراهای همین ورک‌فلو (۲۰ اجرای آخر) را می‌خوانیم.
+          fails=$(gh run list --workflow "ai-gateway-watch.yml" --limit 20 --json conclusion --jq '[.[] | select(.conclusion=="failure")] | length' 2>/dev/null || echo 0)
+          echo "اجراهای ناموفق از ۲۰ اجرای آخر: $fails"
+          echo "fails=$fails" >> "$GITHUB_OUTPUT"
+
+      - name: خاموشی خودکار پس از ۳ روز خرابی پیوسته
+        id: pause
+        if: always()
+        env:
+          STATUS: ${{ steps.verdict.outputs.status }}
+          FAILS: ${{ steps.streak.outputs.fails }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          if [ "$STATUS" != "ok" ] && [ "${FAILS:-0}" -ge 3 ]; then
+            echo "پایش ۳ روز پیوسته خرابی دید؛ زمان‌بندی روزانه خودکار خاموش می‌شود تا Issue/ایمیل تکراری نسازد."
+            node -e "
+              const fs=require('fs');const f='.github/workflows/ai-gateway-watch.yml';
+              let s=fs.readFileSync(f,'utf8');
+              if(!/^\s*#\s*-\s*cron:/m.test(s)){s=s.replace(/^(\s*)-\s*cron:(.*)$/m,'\$1# - cron:\$2  # خاموش‌شده خودکار پس از ۳ روز خرابی پیوسته');}
+              s=s.replace('workflow_dispatch:','workflow_dispatch:\n  # ⚠️ زمان‌بندی روزانه خودکار خاموش شد (۳ روز خرابی پیوسته). پس از برگشتن درگاه، cron را دوباره فعال کن.');
+              fs.writeFileSync(f,s);
+            " || true
+            git config user.name "farayand-watch[bot]" && git config user.email "watch@users.noreply.github.com"
+            git add .github/workflows/ai-gateway-watch.yml
+            git commit -m "chore(watch): خاموشی خودکار پایش درگاه پس از ۳ روز خرابی پیوسته" || true
+            git push || true
+            echo "paused=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "paused=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: ثبت/بستن Issue برای پیگیری
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           STATUS: ${{ steps.verdict.outputs.status }}
           REASON: ${{ steps.verdict.outputs.reason }}
+          PAUSED_NOTE: ${{ steps.pause.outputs.paused == 'true' && '⏸️ پایش روزانه خودکار خاموش شد (۳ روز خرابی پیوسته) — دیگر Issue یا ایمیل تکراری نمی‌آید. پس از برگشتن درگاه، `cron` را در فایل ورک‌فلو دوباره فعال کن.' || '' }}
         run: |
           set -u
           title="پایش درگاه هوش مصنوعی: درگاه در دسترس نیست"
-          existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number' 2>/dev/null || true)
+          # برچسب یکتا: فقط یک Issue باز نگه داشته می‌شود؛ روزهای بعد کامنت می‌خورد
+          gh label create gateway-down --color B60205 --description "درگاه هوش مصنوعی در دسترس نیست" >/dev/null 2>&1 || true
+          existing=$(gh issue list --state open --label gateway-down --json number --jq '.[0].number' 2>/dev/null || true)
           if [ "$STATUS" = "ok" ]; then
             if [ -n "${existing:-}" ]; then
               gh issue close "$existing" --comment "✅ درگاه دوباره سالم شد (بررسی خودکار $(date -u +%Y-%m-%dT%H:%MZ))."
@@ -121,17 +171,21 @@ jobs:
               echo "همه‌چیز سالم است؛ Issue بازی وجود ندارد."
             fi
           else
-            body="بررسی خودکار $(date -u +%Y-%m-%dT%H:%MZ)
-
-$REASON
-
-**چه باید کرد؟**
-1. پروژه را روی Vercel دوباره منتشر کن (یا دامنهٔ فعال را در \`FARAYAND_GATEWAY\` تنظیم کن).
-2. کلیدهای رایگان را در Environment Variables بگذار: \`GEMINI_API_KEYS\`، \`GROQ_API_KEYS\`، اختیاری \`CLOUDFLARE_API_TOKEN\`.
-3. این اکشن را دستی اجرا کن (\`workflow_dispatch\`) تا بسته شود."
+            {
+              echo "بررسی خودکار $(date -u +%Y-%m-%dT%H:%MZ)"
+              echo
+              echo "$REASON"
+              echo
+              [ -n "${PAUSED_NOTE:-}" ] && { echo "$PAUSED_NOTE"; echo; }
+              echo "**چه باید کرد؟**"
+              echo "1. پروژه را روی Vercel دوباره منتشر کن (یا دامنهٔ فعال را در \`FARAYAND_GATEWAY\` تنظیم کن)."
+              echo "2. کلیدهای رایگان را در Environment Variables بگذار: \`GEMINI_API_KEYS\`، \`GROQ_API_KEYS\`، اختیاری \`CLOUDFLARE_API_TOKEN\`."
+              echo "3. برای سقف جهانی: \`UPSTASH_REDIS_REST_URL\` و \`UPSTASH_REDIS_REST_TOKEN\` (اختیاری)."
+              echo "4. این اکشن را دستی اجرا کن (\`workflow_dispatch\`) تا بسته شود."
+            } > issue.md
             if [ -n "${existing:-}" ]; then
-              gh issue comment "$existing" --body "$body"
+              gh issue comment "$existing" --body-file issue.md
             else
-              gh issue create --title "$title" --body "$body"
+              gh issue create --title "$title" --label gateway-down --body-file issue.md
             fi
           fi

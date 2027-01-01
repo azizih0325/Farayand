@@ -21,7 +21,7 @@ function env(name: string): string {
 }
 
 import { cloudflareAccount, CF_IMAGE_MODEL } from '../lib/teacher/cloudflareAi';
-import { rateLimit } from '../server/ai/rateLimit';
+import { rateLimit, rateLimitGlobal } from '../server/ai/rateLimit';
 const CF_MODEL = CF_IMAGE_MODEL;
 const SF_MODEL = 'black-forest-labs/FLUX.1-schnell';
 
@@ -167,7 +167,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   // سقف درخواست هر IP برای تصویر (سطل جدا از چت) تا سهمیهٔ موتورها تمام نشود
-  const rl = rateLimit(clientIp(req), String(req.headers['x-farayand-device'] || ''), 'image');
+  const rl = (await rateLimitGlobal(clientIp(req), String(req.headers['x-farayand-device'] || ''), 'image')) ?? rateLimit(clientIp(req), String(req.headers['x-farayand-device'] || ''), 'image');
   if (!rl.ok) {
     res.statusCode = 429;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');

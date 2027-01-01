@@ -17,7 +17,12 @@
  *  • همهٔ سقف‌ها با env قابل تنظیم‌اند تا بدون تغییر کد بشود آن‌ها را جابه‌جا کرد.
  *  • پاسخ ۴۲۹ همیشه می‌گوید کدام سقف (دقیقه‌ای/روزانه) و کِی باز می‌شود — با
  *    متن فارسی روشن، نه «سهمیه پر است» مبهم.
+ *  • «سقف جهانی» (تصمیم معلم، ۱۱ دی ۱۴۰۵): شمارندهٔ حافظه‌ای روی سرورلس فقط برای
+ *    همان نمونه است (هر region/instance حافظهٔ خودش را دارد). اگر Upstash/Vercel KV
+ *    با env تنظیم شود، سقف‌ها واقعاً مشترک بین همهٔ نمونه‌ها می‌شوند؛ وگرنه رفتار
+ *    قبلی (حافظهٔ نمونه) بی‌صدا ادامه می‌یابد — نبودِ Redis هرگز برنامه را نمی‌شکند.
  */
+import { activeStore, noteRedisFailure, globalRateEnabled, type WindowRule } from './rateStore';
 
 /** ---- پیش‌فرض‌های قابل تنظیم با env -------------------------------------- */
 export type RateScope = 'chat' | 'heavy' | 'image';
@@ -227,6 +232,64 @@ export function rateLimit(ip: string, deviceId?: string | null, scope: RateScope
   if (devKey) record(devKey, now);
   record(ipKey, now);
   return { ok: true };
+}
+
+/**
+ * بررسی سقف نرخ با انبار مشترک (اگر Redis/KV تنظیم شده باشد) — سقف واقعاً جهانی.
+ * خروجی: null یعنی انبار مشترک در دسترس نیست و باید مسیر حافظه‌ای (rateLimit) برود.
+ */
+export async function rateLimitGlobal(
+  ip: string,
+  deviceId?: string | null,
+  scope: RateScope = 'chat',
+  now: number = Date.now(),
+): Promise<RateResult | null> {
+  if (!globalRateEnabled()) return null;
+  const store = activeStore();
+  if (store.kind !== 'redis') return null;
+
+  const L = rateLimits();
+  const dev = normalizeDeviceId(deviceId);
+  const suffix = scope === 'chat' ? '' : `${scope}:`;
+  let devMin: number;
+  let devDay: number;
+  let ipMin: number;
+  let ipDay: number;
+  if (scope === 'heavy') {
+    devMin = L.devicePerMinute; devDay = L.heavyDevicePerDay;
+    ipMin = L.ipPerMinute; ipDay = L.heavyIpPerDay;
+  } else if (scope === 'image') {
+    devMin = L.imagePerMinute; devDay = L.imagePerDay;
+    ipMin = L.imagePerMinute; ipDay = L.imagePerDay;
+  } else {
+    devMin = L.devicePerMinute; devDay = L.devicePerDay;
+    ipMin = L.ipPerMinute; ipDay = L.ipPerDay;
+  }
+
+  type Bucket = { key: string; rule: WindowRule; layer: 'device' | 'ip'; scope: 'minute' | 'day' };
+  const buckets: Bucket[] = [];
+  if (dev) {
+    buckets.push({ key: `rl:dev:${suffix}${dev}:min`, rule: { windowMs: MIN_WINDOW_MS, limit: devMin }, layer: 'device', scope: 'minute' });
+    buckets.push({ key: `rl:dev:${suffix}${dev}:day`, rule: { windowMs: DAY_WINDOW_MS, limit: devDay }, layer: 'device', scope: 'day' });
+  }
+  buckets.push({ key: `rl:ip:${suffix}${ip || 'unknown'}:min`, rule: { windowMs: MIN_WINDOW_MS, limit: ipMin }, layer: 'ip', scope: 'minute' });
+  buckets.push({ key: `rl:ip:${suffix}${ip || 'unknown'}:day`, rule: { windowMs: DAY_WINDOW_MS, limit: ipDay }, layer: 'ip', scope: 'day' });
+
+  try {
+    const res = await store.hit(buckets, now);
+    if (res.ok) return { ok: true };
+    const hit = buckets[res.blockedIndex] || buckets[buckets.length - 1];
+    return {
+      ok: false,
+      scope: hit.scope,
+      layer: hit.layer,
+      retryAfterSec: res.retryAfterSec,
+      message: limitMessage(hit.scope, hit.layer, res.retryAfterSec),
+    };
+  } catch {
+    noteRedisFailure();
+    return null; // بی‌صدا به حافظهٔ نمونه برمی‌گردیم
+  }
 }
 
 /** وضعیت فعلی مصرف (برای نشانگر سلامت و تست‌ها) */

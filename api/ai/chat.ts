@@ -6,6 +6,7 @@
  * (سازگار با CSP فعلی connect-src 'self') و هیچ کلیدی در کلاینت نیست.
  */
 import { HttpError, precheckChat, runChat, type SseEvent } from '../../server/ai/orchestrator';
+import { globalRateEnabled } from '../../server/ai/rateStore';
 import { engineStatus } from '../../server/ai/health';
 
 type Req = {
@@ -48,7 +49,7 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   }
   if (method === 'GET') {
     // تشخیص سریع: کدام پلهٔ زنجیره کلید دارد؟ فقط بله/خیر — هیچ بخشی از کلید برنمی‌گردد.
-    res.status(200).json({ ok: true, service: 'farayand-chat', engines: engineStatus() });
+    res.status(200).json({ ok: true, service: 'farayand-chat', engines: engineStatus(), rateLimit: { global: globalRateEnabled(), store: globalRateEnabled() ? 'redis' : 'memory' } });
     return;
   }
   if (method !== 'POST') {
@@ -56,7 +57,7 @@ export default async function handler(req: Req, res: Res): Promise<void> {
     return;
   }
 
-  const pre = precheckChat(req.body, clientIp(req), deviceIdOf(req));
+  const pre = await precheckChat(req.body, clientIp(req), deviceIdOf(req));
   if (!pre.ok) {
     res.status(pre.status).json(pre.payload);
     return;
