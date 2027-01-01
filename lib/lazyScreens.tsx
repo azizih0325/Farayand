@@ -7,7 +7,6 @@
 export { MyClass } from '../screens/teacher/MyClass';
 export { EdTools } from '../screens/teacher/EdTools';
 export { AiAssistant } from '../screens/teacher/AiAssistant';
-export { MoreTeacher } from '../screens/teacher/MoreTeacher';
 export { Farayand } from '../screens/teacher/Farayand';
 
 export { Attendance } from '../screens/Attendance';

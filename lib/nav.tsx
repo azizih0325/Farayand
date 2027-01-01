@@ -7,6 +7,8 @@ export type NavApi = {
   openSearch?: () => void;
   /** راهنما: بدون شناسه = فهرست آموزش بخش‌ها؛ با شناسه = آموزش همان بخش */
   openHelp?: (section?: string) => void;
+  /** باز کردن کارت «درباره ما» (صفحهٔ بیشتر حذف شده و این میان‌بر جای آن را گرفته) */
+  openAbout?: () => void;
 };
 
 const NavCtx = createContext<NavApi | null>(null);

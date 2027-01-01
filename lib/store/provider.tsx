@@ -12,7 +12,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState,
 import { AppState, Platform, useColorScheme } from 'react-native';
 import { runAutoBackup } from '../autoBackup';
 import { loadJSON, onStorageError, saveJSON, storageUsage, flushWrites, StorageError, removeKey } from '../storage';
-import { Theme, themeForAvatar } from '../theme';
+import { Theme, themeForId, normalizeThemeId } from '../theme';
 import type { DataShape } from '../model/types';
 import { seed } from '../model/seed';
 import { clearedSampleData } from '../domain/sampleData';
@@ -212,10 +212,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [ready, data]);
 
   const effectiveDark = themeMode === 'system' ? sys === 'dark' : themeMode === 'dark';
-  // هر آواتار تم رنگی خودش را دارد (آواتار سوم هر جنس = ظاهر فعلی برنامه)
+  // تم رنگی برنامه از profile.themeId خوانده می‌شود؛ اگر نبود، مقدار قدیمی
+  // avatarId به‌عنوان نامک تم تفسیر می‌شود تا ظاهر کاربران قبلی عوض نشود.
+  const themeIdKey = normalizeThemeId((data.profile as any).themeId || data.profile.avatarId);
   const theme = useMemo(
-    () => themeForAvatar(data.profile.avatarId, data.profile.gender, effectiveDark),
-    [data.profile.avatarId, data.profile.gender, effectiveDark],
+    () => themeForId(themeIdKey, effectiveDark),
+    [themeIdKey, effectiveDark],
   );
 
   const value = useMemo<StoreCtx>(

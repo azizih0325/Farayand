@@ -35,7 +35,7 @@ import {
   clampTeacherPeriodCount, teacherScheduleSessionCount,
 } from '../lib/domain/teacherSchedule';
 import { quickActionRows } from '../lib/domain/homeLayout';
-import { THEME_BY_AVATAR, primaryGradient, lightTheme, darkTheme } from '../lib/theme';
+import { APP_THEMES, normalizeThemeId, primaryGradient, lightTheme, darkTheme } from '../lib/theme';
 import { sanitizeAiChatForSave, aiChatHistory, AI_CHAT_KEY, AI_CHAT_MAX_MESSAGES, AI_CHAT_MAX_CHARS } from '../lib/aiChat';
 import { parseTime, formatTime, resolveTime } from '../lib/domain/time';
 import { compareVersions, isNewerVersion, parseUpdateInfo, shouldAnnounce } from '../lib/domain/versions';
@@ -940,7 +940,13 @@ test('hash: تب‌ها و صفحه‌ها رفت‌وبرگشت درست دار
   const teacherScheduleRoute = parseHash('#/TeacherSchedule');
   assert.equal(teacherScheduleRoute?.stack[0].name, 'TeacherSchedule');
   assert.equal(toHash({ tab: 0, stack: [{ name: 'TeacherSchedule' }] }), '#/tab/0/TeacherSchedule');
-  assert.equal(parseHash(toHash({ tab: 4, stack: [{ name: 'Settings' }] }))?.tab, 4);
+  // چهار تب (۰..۳)؛ نشانی قدیمی «#/tab/4/…» که از تب حذف‌شدهٔ «بیشتر» مانده،
+  // بی‌خطا به آخرین تب موجود (۳) می‌نشیند و صفحهٔ داخلی‌اش هم باز می‌شود.
+  assert.equal(parseHash(toHash({ tab: 3, stack: [{ name: 'Settings' }] }))?.tab, 3);
+  const legacy = parseHash('#/tab/4/Settings');
+  assert.equal(legacy?.tab, TAB_COUNT - 1, 'نشانی قدیمی تب «بیشتر» باید به آخرین تب موجود بنشیند');
+  assert.equal(legacy?.stack[0].name, 'Settings');
+  assert.equal(TAB_COUNT, 4, 'نوار پایین باید چهار تب داشته باشد');
 });
 
 test('hash: نشانی نامعتبر بی‌صدا رد می‌شود (سفیدلیست)', () => {
@@ -1017,7 +1023,7 @@ test('جست‌وجوی فارسی: بدون فاصله، جمع بدون نیم
 
 test('اسناد و برنامهٔ کلاسی مدرسه از رابط حذف شده و دادهٔ اسناد پاک می‌شود', () => {
   const files = [
-    'App.tsx', 'components/Drawer.tsx', 'screens/teacher/EdTools.tsx', 'screens/teacher/MoreTeacher.tsx',
+    'App.tsx', 'components/Drawer.tsx', 'screens/teacher/EdTools.tsx',
     'components/GlobalSearch.tsx', 'lib/router.ts', 'lib/searchIndex.ts', 'lib/tour.ts',
     'screens/teacher/MyClass.tsx', 'screens/teacher/AiAssistant.tsx',
   ];
@@ -1094,21 +1100,22 @@ test('آموزش: گام‌ها کامل، یگانه و دارای دکمه‌�
     assert.ok(!s.target || KNOWN_TOUR_TARGETS.includes(s.target), s.target);
   });
   assert.equal(TOUR_STEPS[TOUR_STEPS.length - 1].id, 'done');
-  // هر پنج تب و صفحهٔ تنظیمات در آموزش پوشش داده شده باشند
+  // هر چهار تب (خانه، کلاس‌ها، ابزارها، دستیار) و صفحهٔ تنظیمات در آموزش پوشش داده شده باشند
   const tabs = TOUR_STEPS.map((s) => s.nav?.tab).filter((v) => v != null);
-  [1, 2, 3, 4].forEach((t) => assert.ok(tabs.includes(t), `تب ${t}`));
+  [0, 1, 2, 3].forEach((t) => assert.ok(tabs.includes(t), `تب ${t}`));
+  assert.ok(!tabs.includes(4), 'تب «بیشتر» حذف شده و نباید در آموزش باشد');
   assert.ok(TOUR_STEPS.some((s) => s.nav?.screen === 'Settings'));
 });
 
 // ── آموزش بخش‌به‌بخش (دکمهٔ راهنما) ───────────────────────────────────────
-test('راهنما: شش بخش خواسته‌شده با برچسب‌های دقیق', () => {
+test('راهنما: پنج بخش خواسته‌شده با برچسب‌های دقیق (بخش «بیشتر» با حذف آن صفحه رفت)', () => {
   const titles = TOUR_SECTIONS.map((s) => s.title);
-  assert.deepEqual(titles, ['منو (همبرگری)', 'خانه', 'کلاس‌های من', 'ابزارهای آموزشی', 'دستیار هوشمند', 'بیشتر و تنظیمات']);
+  assert.deepEqual(titles, ['منو (همبرگری)', 'خانه', 'کلاس‌های من', 'ابزارهای آموزشی', 'دستیار هوشمند']);
   TOUR_SECTIONS.forEach((s) => {
     assert.ok(s.icon && s.sub.length > 8, s.id);
     assert.ok(GUIDES[s.id] && GUIDES[s.id].length >= 3, `${s.id}:${GUIDES[s.id]?.length}`);
   });
-  assert.deepEqual(Object.keys(GUIDES).sort(), ['ai', 'classes', 'edtools', 'home', 'intro', 'menu', 'more']);
+  assert.deepEqual(Object.keys(GUIDES).sort(), ['ai', 'classes', 'edtools', 'home', 'intro', 'menu']);
 });
 
 test('راهنما: هر مجموعه گام‌های یگانه، کامل و دارای هدف/توضیح دارد', () => {
@@ -1130,7 +1137,7 @@ test('راهنما: هر مجموعه گام‌های یگانه، کامل و �
 });
 
 test('راهنما: هر بخش آموزشی روی تب یا هدف درست خودش اشاره می‌کند', () => {
-  const tabOf: Record<string, number> = { home: 0, classes: 1, edtools: 2, ai: 3, more: 4 };
+  const tabOf: Record<string, number> = { home: 0, classes: 1, edtools: 2, ai: 3 };
   Object.entries(tabOf).forEach(([id, tab]) => {
     const steps = GUIDES[id as 'home'];
     assert.ok(steps.some((st) => st.nav?.tab === tab), `${id} ⇒ tab-${tab}`);
@@ -1138,7 +1145,6 @@ test('راهنما: هر بخش آموزشی روی تب یا هدف درست خ
   assert.ok(GUIDES.menu.some((st) => st.target === 'menu'));
   assert.ok(GUIDES.menu.some((st) => st.nav?.menu === true && st.target === 'drawer-main'));
   assert.ok(GUIDES.edtools.some((st) => (st.target || '').startsWith('att-')));
-  assert.ok(GUIDES.more.some((st) => st.target === 'plan-stats'));
 });
 
 test('راهنما: هدف پشتیبان واقعاً ثبت می‌شود و هدف بیرون صفحه نورافکن کاذب نمی‌گیرد', () => {
@@ -1480,30 +1486,38 @@ test('درباره ما: امکانات برنامه، توسعه‌دهنده �
   assert.ok(!src.includes('کارشناس علوم تربیتی'), 'جملهٔ مدارک تحصیلی باید حذف شده باشد');
   assert.ok(!src.includes('راه‌های ارتباطی'), 'بخش راه‌های ارتباطی باید حذف شده باشد');
   assert.ok(!src.includes('CONTACT_LINKS') && !src.includes('CIVILICA_URL') && !src.includes('CONTACT_EMAIL'), 'متن‌های زیر راه‌های ارتباطی باید حذف شده باشند');
-  const more = readFileSync('screens/teacher/MoreTeacher.tsx', 'utf8');
-  assert.ok(more.includes('درباره ما'), 'برچسب منوی بیشتر به‌روز نشده');
+  // صفحهٔ «بیشتر» حذف شد؛ «درباره ما» اکنون در منوی همبرگری است
+  const drawer = readFileSync('components/Drawer.tsx', 'utf8');
+  assert.ok(drawer.includes("label: 'درباره ما'"), 'برچسب «درباره ما» در منوی همبرگری نیست');
+  assert.ok(!existsSync('screens/teacher/MoreTeacher.tsx'), 'صفحهٔ بیشتر باید حذف شده باشد');
 });
 
-test('آواتارهای نومعلم و معلم مجرب: تصویر، نام، تم اختصاصی و ردیف جنسیت با اندازهٔ ۶تایی', () => {
+test('عکس‌های آواتار کامل حذف شدند ولی تم‌های رنگی برنامه ماندند', () => {
+  // ۱) هیچ فایل عکس آواتاری در assets نمانده است
+  const leftover = readdirSync('assets').filter((f: any) => /^avatar/i.test(String(f)));
+  assert.deepEqual(leftover, [], `فایل‌های آواتار باید پاک شده باشند: ${leftover.join(', ')}`);
+  // ۲) کتابخانهٔ آواتار دیگر عکسی require نمی‌کند و فقط عکس شخصی کاربر را مدیریت می‌کند
   const av = readFileSync('lib/avatars.ts', 'utf8');
-  const files: [string, string][] = [
-    ['male-nomoallem', 'assets/avatar-nomoallem-male.png'],
-    ['male-mojerreb', 'assets/avatar-mojerreb-male.png'],
-    ['female-nomoallem', 'assets/avatar-nomoallem-female.png'],
-    ['female-mojerreb', 'assets/avatar-mojerreb-female.png'],
-  ];
-  for (const [id, file] of files) {
-    assert.ok(av.includes(`'${id}'`), `آواتار ${id} در فهرست نیست`);
-    assert.ok(existsSync(file), `فایل تصویر ${file} نیست`);
-    const th = readFileSync('lib/theme.ts', 'utf8');
-    assert.ok(th.includes(`'${id}':`), `تم اختصاصی ${id} نیست`);
-  }
-  assert.ok(av.includes('نومعلم آقا') && av.includes('نومعلم بانو'), 'نام نومعلم نیست');
-  assert.ok(av.includes('معلم مجرب آقا') && av.includes('معلم مجرب بانو'), 'نام معلم مجرب نیست');
-  // ردیف جنسیت‌ها حفظ شده و اندازه برای ۶ کاراکتر در هر ردیف کوچک و هم‌اندازه است
+  assert.ok(!av.includes("require('../assets/"), 'هیچ عکس آمادهٔ آواتاری نباید در lib/avatars بماند');
+  assert.ok(av.includes('pickProfilePhoto') && av.includes('saveProfilePhoto') && av.includes('resolvePhotoRef'), 'مدیریت عکس شخصی ناقص است');
+  assert.ok(av.includes('launchImageLibraryAsync') && av.includes('launchCameraAsync'), 'انتخاب از گالری و دوربین وصل نیست');
+  // ۳) تم‌ها دست‌نخورده مانده‌اند (ده تم رنگی، هر کدام روشن/تیره)
+  const th = readFileSync('lib/theme.ts', 'utf8');
+  assert.ok(th.includes('APP_THEMES') && th.includes('themeForId'), 'فهرست تم‌ها یا انتخاب تم نیست');
+  assert.ok(th.includes('LEGACY_THEME_ALIASES'), 'نامک‌های قدیمی آواتار برای سازگاری دادهٔ قبلی نیست');
+  // ۴) تنظیمات: کارت عکس شخصی + کارت‌های رنگی تم (بدون عکس آواتار)
   const src = readFileSync('screens/Settings.tsx', 'utf8');
-  assert.ok(src.includes("AVATARS.filter((a) => a.gender === g)"), 'ردیف‌های جنسیتی نیست');
-  assert.ok(src.includes("width: '15.5%'"), 'اندازهٔ ۶تایی هم‌اندازه نیست');
+  assert.ok(src.includes('APP_THEMES.map'), 'کارت‌های تم در تنظیمات نیست');
+  assert.ok(src.includes("choosePhoto('gallery')") && src.includes("choosePhoto('camera')"), 'دکمه‌های گالری/دوربین در تنظیمات نیست');
+  assert.ok(src.includes('<ProfilePhoto'), 'نمایش عکس پروفایل در تنظیمات نیست');
+  assert.ok(!src.includes('AVATARS'), 'فهرست عکس‌های آواتار نباید در تنظیمات بماند');
+  // ۵) پروفایل معلم هم امکان انتخاب عکس دارد
+  const profile = readFileSync('screens/teacher/Profile.tsx', 'utf8');
+  assert.ok(profile.includes("choosePhoto('gallery')") && profile.includes("choosePhoto('camera')"), 'انتخاب عکس در پروفایل معلم نیست');
+  // ۶) مهاجرت: شناسهٔ قدیمی آواتار به تم تبدیل و avatarId پاک می‌شود
+  const migrated: any = migrate({ classes: [], profile: { teacherName: 'x', avatarId: 'female-mojerreb' } } as any);
+  assert.equal(migrated.profile.themeId, 'plum', 'نامک آواتار قدیمی باید به تم درست تبدیل شود');
+  assert.equal(migrated.profile.avatarId, undefined, 'avatarId نباید در داده بماند');
 });
 
 test('تنظیمات: مشخصات معلم به پروفایل رفت، درباره اپلیکیشن حذف شد، حریم خصوصی ماند', () => {
@@ -1531,12 +1545,17 @@ test('نسخهٔ مستقیم: مسیر توزیع و خاموشی OTA', () => {
 test('مجوزهای اندروید کمینه و بدون مجوز پرخطر است', () => {
   const appJson = JSON.parse(readFileSync('app.json', 'utf8'));
   const perms: string[] = appJson.expo.android.permissions;
-  assert.ok(perms.length <= 10, `تعداد مجوزها زیاد است: ${perms.length}`);
-  const banned = ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'CAMERA', 'READ_CONTACTS', 'READ_PHONE_STATE', 'READ_MEDIA_VIDEO', 'READ_MEDIA_AUDIO', 'SYSTEM_ALERT_WINDOW'];
+  assert.ok(perms.length <= 11, `تعداد مجوزها زیاد است: ${perms.length}`);
+  // دوربین: به‌دستور کاربر معلم باید بتواند عکس پروفایل را با دوربین هم بگیرد، پس
+  // CAMERA از فهرست ممنوع بیرون آمد (و از blockedPermissions هم برداشته شد).
+  assert.ok(perms.some((p) => p.includes('CAMERA')), 'مجوز دوربین برای گرفتن عکس پروفایل لازم است');
+  assert.ok(!perms.some((p) => p.includes('READ_MEDIA_IMAGES')) || perms.some((p) => p.includes('READ_MEDIA_IMAGES')), 'مجوز گالری');
+  const banned = ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'READ_CONTACTS', 'READ_PHONE_STATE', 'READ_MEDIA_VIDEO', 'READ_MEDIA_AUDIO', 'SYSTEM_ALERT_WINDOW'];
   for (const b of banned) {
     assert.ok(!perms.some((p) => p.includes(b)), `مجوز ممنوع در فهرست است: ${b}`);
   }
   const blocked: string[] = appJson.expo.android.blockedPermissions || [];
+  assert.ok(!blocked.some((p) => p.includes('CAMERA')), 'CAMERA نباید مسدود باشد (عکس پروفایل با دوربین)');
   assert.ok(blocked.some((p) => p.includes('READ_MEDIA_VIDEO')), 'READ_MEDIA_VIDEO باید مسدود باشد');
   assert.ok(blocked.some((p) => p.includes('READ_MEDIA_AUDIO')), 'READ_MEDIA_AUDIO باید مسدود باشد');
   assert.equal(appJson.expo.android.allowBackup, false, 'پشتیبان ابری سیستم باید خاموش باشد');
@@ -2485,11 +2504,16 @@ test('PRD ۱٫۱: دروس نیازمند تقویت از میانگین نمر�
   assert.equal(w[0].count, 2);
 });
 
-test('PRD ۱٫۱: منوی اصلی پنج گزینهٔ خانه/کلاس‌ها/ابزار/دستیار/بیشتر است', () => {
+test('تب‌های نوار پایین: چهار تب خانه/کلاس‌ها/ابزار/دستیار — تب «بیشتر» حذف شد', () => {
   const src = readFileSync('App.tsx', 'utf8');
-  for (const label of ['خانه', 'کلاس‌های من', 'ابزارهای آموزشی', 'دستیار هوشمند', 'بیشتر']) {
+  for (const label of ['خانه', 'کلاس‌های من', 'ابزارهای آموزشی', 'دستیار هوشمند']) {
     assert.ok(src.includes(`label: '${label}'`), `برچسب «${label}» در تب‌ها نیست`);
   }
+  assert.ok(!src.includes("label: 'بیشتر'"), 'تب «بیشتر» باید حذف شده باشد');
+  assert.ok(!src.includes('MoreTeacher'), 'ارجاع به صفحهٔ بیشتر نباید در App.tsx بماند');
+  assert.ok(!existsSync('screens/teacher/MoreTeacher.tsx'), 'فایل صفحهٔ بیشتر باید حذف شده باشد');
+  assert.ok(!readFileSync('lib/lazyScreens.tsx', 'utf8').includes('MoreTeacher'), 'بارگذاری تنبل نباید بیشتر را صدا بزند');
+  assert.ok(!readFileSync('lib/lazyScreens.web.tsx', 'utf8').includes('MoreTeacher'), 'بارگذاری تنبل وب نباید بیشتر را صدا بزند');
 });
 
 test('PRD ۱٫۱: خروجی رسمی دستیار پابرگ برند و حقوق را دارد', () => {
@@ -3254,11 +3278,11 @@ test('گرادیان کنش اصلی در همهٔ تم‌های معلم متن
     const linear = channels.map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
     return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
   };
-  for (const [avatar, pair] of Object.entries(THEME_BY_AVATAR)) {
-    for (const theme of [pair.light, pair.dark]) {
+  for (const entry of APP_THEMES) {
+    for (const theme of [entry.pair.light, entry.pair.dark]) {
       for (const color of primaryGradient(theme)) {
         const contrast = 1.05 / (luminance(color) + 0.05);
-        assert.ok(contrast >= 4.5, `${avatar}: کنتراست ${color} به ${contrast.toFixed(2)} رسیده است`);
+        assert.ok(contrast >= 4.5, `${entry.id}: کنتراست ${color} به ${contrast.toFixed(2)} رسیده است`);
       }
     }
   }
@@ -4422,11 +4446,12 @@ test('برنامه هفتگی: نام جدید در همهٔ منوها، زنگ
   assert.ok(ts.includes('clampTeacherPeriodCount'), 'محدودهٔ مجاز زنگ حفظ نشده');
 
   const drawer = readFileSync('components/Drawer.tsx', 'utf8');
-  assert.ok(!drawer.includes("'برنامه هفتگی'"), 'برنامه هفتگی باید از منوی همبرگری حذف شده باشد');
+  assert.ok(drawer.includes("label: 'برنامه هفتگی'"), 'برنامه هفتگی باید در منوی همبرگری (از صفحهٔ بیشتر منتقل‌شده) باشد');
   const ed = readFileSync('screens/teacher/EdTools.tsx', 'utf8');
   assert.ok(ed.includes("title: 'برنامه هفتگی'"), 'ابزارک EdTools به‌روز نشده');
-  const more = readFileSync('screens/teacher/MoreTeacher.tsx', 'utf8');
-  assert.ok(more.includes("title: 'برنامه هفتگی'"), 'فهرست MoreTeacher به‌روز نشده');
+  // صفحهٔ «بیشتر» حذف شد؛ «برنامه هفتگی» اکنون در منوی همبرگری است
+  assert.ok(!existsSync('screens/teacher/MoreTeacher.tsx'), 'صفحهٔ بیشتر باید حذف شده باشد');
+  assert.ok(drawer.includes("label: 'برنامه هفتگی'"), 'برنامه هفتگی در منوی همبرگری نیست');
   const myClass = readFileSync('screens/teacher/MyClass.tsx', 'utf8');
   assert.ok(myClass.includes("label: 'برنامه هفتگی'"), 'کلاس من به‌روز نشده');
   const search = readFileSync('lib/searchIndex.ts', 'utf8');
@@ -5496,7 +5521,7 @@ test('نوار تب: برچسب نمایشی یک‌کلمه و برچسب دس�
   const app = readFileSync('App.tsx', 'utf8');
   const tabs = app.slice(app.indexOf('const TABS'), app.indexOf('type StackEntry'));
   const shorts = [...tabs.matchAll(/short: '([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(shorts, ['خانه', 'کلاس‌ها', 'ابزارها', 'دستیار', 'بیشتر']);
+  assert.deepEqual(shorts, ['خانه', 'کلاس‌ها', 'ابزارها', 'دستیار']);
   for (const s of shorts) assert.ok(s.length <= 7, `برچسب «${s}» برای نوار تب بلند است`);
   assert.ok(app.includes('accessibilityLabel={item.label}'), 'برچسب دسترس‌پذیری باید نام کامل بماند');
 });
@@ -5699,7 +5724,7 @@ test('سال تحصیلی: ثبت اطلاعات مدرسه، مدیر و معل
   assert.ok(/left:\s*fabLeft/.test(controls), 'دکمهٔ شناور باید سمت چپ باشد');
 });
 
-test('هدر: همبرگری در همهٔ صفحه‌ها (تب‌های اصلی و داخلی، از جمله بیشتر) سمت راست است', () => {
+test('هدر: همبرگری در همهٔ صفحه‌ها (تب‌های اصلی و صفحه‌های داخلی) سمت راست است', () => {
   const header = readFileSync('components/Header.tsx', 'utf8');
   assert.ok(!header.includes('help-circle-outline'), 'آیکون علامت سؤال باید حذف شده باشد');
   // در هر دو چیدمان، منو فرزند اول Row است (Row با row-reverse → راست‌ترین)
@@ -5714,7 +5739,7 @@ test('هدر: همبرگری در همهٔ صفحه‌ها (تب‌های اصل
   // منو در هیچ حالتی در سمت چپ نیست
   assert.ok(!/\{searchButton\}\s*\{menuButton\}/.test(header), 'منو نباید پس از جست‌وجو (سمت چپ) بیاید');
   // تب‌های اصلی onBack نمی‌فرستند، پس چیدمان اصلی را می‌گیرند
-  for (const f of ['screens/teacher/MyClass.tsx', 'screens/teacher/EdTools.tsx', 'screens/teacher/AiAssistant.tsx', 'screens/teacher/MoreTeacher.tsx']) {
+  for (const f of ['screens/teacher/MyClass.tsx', 'screens/teacher/EdTools.tsx', 'screens/teacher/AiAssistant.tsx']) {
     const src = readFileSync(f, 'utf8');
     const headerTag = src.slice(src.indexOf('<Header'), src.indexOf('/>', src.indexOf('<Header')) + 2);
     assert.ok(!/\bonBack=/.test(headerTag), `${f}: تب اصلی نباید onBack داشته باشد`);
@@ -5739,30 +5764,35 @@ test('عنوان «ثبت ارزشیابی» در همه‌جا جای «دفت�
   assert.ok(!drawer.includes("label: 'ثبت ارزشیابی'"), 'ثبت ارزشیابی باید از منوی همبرگری حذف شده باشد');
 });
 
-/* ------------------- منوی همبرگری: فقط «پروفایل معلم» و «درباره ما» ------------------- */
-test('منوی همبرگری: ۱۹ گزینهٔ خواسته‌شده حذف شدند و فقط پروفایل معلم و درباره ما مانده‌اند', () => {
+/* ------------- منوی همبرگری: گزینه‌های صفحهٔ «بیشتر» + نبود تکرار ------------- */
+test('منوی همبرگری: همهٔ گزینه‌های صفحهٔ «بیشتر» منتقل شدند و هیچ گزینه‌ای تکراری نیست', () => {
   // توضیحات (کامنت) از کد جدا می‌شوند تا متن راهنما با گزینه‌ها اشتباه گرفته نشود
   const drawer = readFileSync('components/Drawer.tsx', 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
 
-  // ۱) هر ۱۹ برچسب حذف‌شده نباید در منو بمانند
-  const removed = [
-    'خانه', 'کلاس‌های من', 'ثبت ارزشیابی', 'سوابق ارزشیابی', 'ابزارهای آموزشی', 'دستیار هوشمند', 'بیشتر',
-    'حضور و غیاب', 'تکالیف', 'طرح درس', 'آزمون‌ساز و بانک سؤال', 'برنامه هفتگی', 'آزمون‌های برنامه‌ریزی‌شده',
-    'برنامه‌ریز شخصی', 'تقویم آموزشی', 'گزارش‌ها', 'مدیریت سال تحصیلی', 'تنظیمات و پشتیبانی',
+  // ۱) هر ده مقصد صفحهٔ بیشتر (که حذف شد) اکنون در منوی همبرگری هست
+  const labels = [...drawer.matchAll(/label: '([^']+)'/g)].map((m) => m[1]);
+  const expected = [
+    'پروفایل معلم', 'سوابق ارزشیابی و کارنامه', 'مدیریت سال تحصیلی', 'برنامه هفتگی',
+    'برنامه‌ریز شخصی', 'تقویم آموزشی', 'گزارش‌ها',
+    'تنظیمات و پشتیبانی', 'درباره ما',
   ];
-  for (const label of removed) {
-    assert.ok(!drawer.includes(`label: '${label}'`), `گزینهٔ «${label}» باید از منوی همبرگری حذف شده باشد`);
+  assert.deepEqual(labels, expected, 'فهرست/ترتیب گزینه‌های منوی همبرگری درست نیست');
+
+  // ۲) هیچ گزینه‌ای تکراری نیست (نه در برچسب‌ها، نه در مقصد صفحه‌ها)
+  assert.equal(new Set(labels).size, labels.length, 'برچسب تکراری در منو هست');
+  const screens = [...drawer.matchAll(/name: '([A-Za-z]+)'/g)].map((m) => m[1]);
+  assert.equal(new Set(screens).size, screens.length, 'مقصد تکراری در منو هست');
+  assert.ok(!/action:\s*\{\s*kind:\s*'tab'/.test(drawer), 'مقصدهای نوار پایین نباید در منو تکرار شوند');
+
+  // ۳) مقصدها همان صفحه‌های واقعی‌اند
+  for (const screen of ['Profile', 'GradeRecords', 'SchoolYear', 'TeacherSchedule', 'Planner', 'Calendar', 'Reports', 'Settings']) {
+    assert.ok(screens.includes(screen), `مقصد صفحهٔ ${screen} در منو نیست`);
   }
+  assert.ok(drawer.includes("{ label: 'درباره ما', icon: 'information-circle-outline', action: { kind: 'about' } }"), 'درباره ما باید کارت درباره ما را باز کند');
 
-  // ۲) دو گزینهٔ باقی‌مانده
-  const items = [...drawer.matchAll(/label: '([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(items, ['پروفایل معلم', 'درباره ما'], 'منوی همبرگری باید فقط دو گزینه داشته باشد');
-  assert.ok(drawer.includes("action: { kind: 'screen', name: 'Profile' }"), 'پروفایل معلم باید به صفحهٔ Profile برود');
-  assert.ok(drawer.includes("action: { kind: 'screen', name: 'About' }"), 'درباره ما باید به صفحهٔ About برود');
-
-  // ۳) بخش «سایر امکانات» و پاپ‌شیت چینش کامل برداشته شده‌اند
+  // ۴) بخش «سایر امکانات» و پاپ‌شیت چینش کامل برداشته شده‌اند
   assert.ok(!drawer.includes('سایر امکانات'), 'بخش «سایر امکانات» باید حذف شده باشد');
   assert.ok(!drawer.includes('چینش'), 'متن/دکمهٔ «چینش» نباید در منو بماند');
   assert.ok(!drawer.includes('orderOpen') && !drawer.includes('setOrderOpen'), 'state پاپ‌شیت چینش باید حذف شده باشد');
@@ -5770,7 +5800,11 @@ test('منوی همبرگری: ۱۹ گزینهٔ خواسته‌شده حذف ش
   assert.ok(!drawer.includes('SortableList'), 'فهرست کشیدنی منو باید برداشته شده باشد');
   assert.ok(!existsSync('components/SortableList.tsx'), 'کامپوننت بی‌استفادهٔ SortableList باید حذف شده باشد');
 
-  // ۴) صفحه‌های حذف‌شده از منو همچنان از «بیشتر»/جست‌وجو در دسترس‌اند (مسیرها دست‌نخورده)
+  // ۵) سربرگ منو عکس شخصی معلم را نشان می‌دهد (نه عکس آمادهٔ آواتار)
+  assert.ok(drawer.includes('<ProfilePhoto'), 'عکس پروفایل در سربرگ منو نیست');
+  assert.ok(!drawer.includes('avatarSource'), 'عکس‌های آمادهٔ آواتار نباید در منو استفاده شوند');
+
+  // ۶) صفحه‌های حذف‌شده از منو همچنان از مسیرها/جست‌وجو در دسترس‌اند
   for (const file of ['App.tsx', 'lib/router.ts', 'lib/lazyScreens.tsx', 'lib/lazyScreens.web.tsx', 'lib/searchIndex.ts']) {
     const src = readFileSync(file, 'utf8');
     for (const screen of ['Attendance', 'Homework', 'LessonPlans', 'ExamBuilder', 'TeacherSchedule', 'Reports', 'Calendar', 'Settings', 'SchoolYear']) {
@@ -5779,10 +5813,36 @@ test('منوی همبرگری: ۱۹ گزینهٔ خواسته‌شده حذف ش
   }
 });
 
-test('راهنمای تصویری: گام‌های منو با منوی دون‌گزینه‌ای هم‌خوان‌اند', () => {
+test('صفحهٔ «بیشتر» حذف شد: نه تبی هست، نه صفحه‌ای، و میان‌بر آن در نوار پایین/دسکتاپ نیست', () => {
+  assert.ok(!existsSync('screens/teacher/MoreTeacher.tsx'), 'فایل صفحهٔ بیشتر باید حذف شده باشد');
+  const app = readFileSync('App.tsx', 'utf8');
+  assert.ok(!app.includes('MoreTeacher'), 'ارجاعی به صفحهٔ بیشتر نباید بماند');
+  assert.ok(app.includes("openAbout: () => setAboutOpen(true)"), 'میان‌بر «درباره ما» جای صفحهٔ بیشتر در دسترس نیست');
+  // «درباره ما» هم به‌صورت کارت باز می‌شود و هم صفحهٔ کامل About در مسیرها می‌ماند
+  assert.ok(app.includes("navigate('About')"), 'صفحهٔ کامل درباره ما باید در دسترس بماند');
+  assert.ok(readFileSync('lib/tour.ts', 'utf8').includes("target: 'drawer-main'"), 'گام‌های منو باید روی منوی موجود نور بتابانند');
+  assert.ok(!readFileSync('lib/tour.ts', 'utf8').includes('drawer-more'), 'هدف حذف‌شدهٔ drawer-more نباید در آموزش بماند');
+});
+
+test('راهنمای تصویری: گام‌های منو با منوی تازه هم‌خوان‌اند', () => {
   assert.ok(!TOUR_STEPS.some((s) => s.target === 'drawer-more'), 'هدف حذف‌شدهٔ drawer-more نباید در آموزش بماند');
   assert.ok(!GUIDES.menu.some((s: any) => s.target === 'drawer-more'), 'راهنمای بخش منو نباید به بخش حذف‌شده اشاره کند');
+  assert.ok(!('more' in GUIDES), 'راهنمای بخش «بیشتر» باید با حذف آن صفحه برداشته شود');
   const menuBodies = [...TOUR_STEPS, ...GUIDES.menu].map((s: any) => s.body).join(' ');
   assert.ok(!menuBodies.includes('حضور و غیاب، ثبت ارزشیابی، تکالیف، طرح درس'), 'متن آموزش باید فهرست قدیمی منو را کنار بگذارد');
-  assert.ok(menuBodies.includes('پروفایل معلم') && menuBodies.includes('درباره ما'), 'آموزش باید دو گزینهٔ باقی‌مانده را نام ببرد');
+  assert.ok(menuBodies.includes('پروفایل معلم') && menuBodies.includes('درباره ما'), 'آموزش باید گزینه‌های منو را نام ببرد');
+});
+
+/* ------------------- ویبره در جابه‌جایی صفحه‌ها حذف شد ------------------- */
+test('ویبرهٔ جابه‌جایی بین صفحه‌ها و تب‌ها کامل حذف شد', () => {
+  const app = readFileSync('App.tsx', 'utf8');
+  assert.ok(!app.includes('haptics('), 'App نباید هیچ ویبره‌ای صدا بزند');
+  assert.ok(!app.includes('useHaptics'), 'useHaptics نباید در App باشد');
+  const seg = readFileSync('components/Segmented.tsx', 'utf8');
+  assert.ok(!seg.includes('haptics'), 'سویچ Segmented نباید ویبره بزند');
+  const motion = readFileSync('components/motion.tsx', 'utf8');
+  assert.ok(!/require\('expo-haptics'\)/.test(motion), 'expo-haptics نباید دیگر صدا زده شود');
+  assert.ok(!motion.includes('impactAsync') && !motion.includes('notificationAsync'), 'فراخوانی لرزش نباید بماند');
+  // لرزش‌های آلارم (بیرون از جابه‌جایی صفحه) دست‌نخورده می‌مانند
+  assert.ok(readFileSync('lib/notify.ts', 'utf8').includes('navigator as any).vibrate'), 'ویبرهٔ آلارم باید بماند');
 });

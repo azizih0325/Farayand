@@ -20,7 +20,6 @@ const ROUTES = [
   ['class', 'کلاس من', '#/tab/1'],
   ['tools', 'ابزارها', '#/tab/2'],
   ['ai', 'دستیار', '#/tab/3'],
-  ['more', 'بیشتر', '#/tab/4'],
   ['attendance', 'حضور و غیاب', '#/tab/1/Attendance'],
   ['gradebook', 'دفتر نمرات', '#/tab/1/GradeBook'],
   ['homework', 'تکالیف', '#/tab/1/Homework'],
@@ -36,10 +35,10 @@ const ROUTES = [
   ['meetings', 'جلسات', '#/tab/1/Meetings'],
   ['people', 'افراد', '#/tab/1/People'],
   ['reports', 'گزارش‌ها', '#/tab/2/Reports'],
-  ['profile', 'پروفایل', '#/tab/4/Profile'],
-  ['growth', 'رشد حرفه‌ای', '#/tab/4/Growth'],
-  ['settings', 'تنظیمات', '#/tab/4/Settings'],
-  ['about', 'درباره', '#/tab/4/About'],
+  ['profile', 'پروفایل', '#/tab/3/Profile'],
+  ['growth', 'رشد حرفه‌ای', '#/tab/3/Growth'],
+  ['settings', 'تنظیمات', '#/tab/3/Settings'],
+  ['about', 'درباره', '#/tab/3/About'],
 ];
 // پوشش تم تیره: صفحه‌هایی که بیشترین «متن روی سطح رنگی» را دارند
 const DARK_ROUTES = ['home', 'class', 'tools', 'ai', 'settings', 'people', 'profile', 'reports', 'exams', 'library', 'planner', 'attendance', 'growth'];

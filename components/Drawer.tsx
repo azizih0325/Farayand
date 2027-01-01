@@ -5,29 +5,62 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Stagger } from './motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../lib/icons';
-import { T, useTheme, Row } from './ui';
+import { T, useTheme } from './ui';
 import { primaryGradient } from '../lib/theme';
 import { useStore } from '../lib/store';
-import { avatarSource } from '../lib/avatars';
+import { ProfilePhoto } from './ProfilePhoto';
 import { useTourTarget } from './tour/registry';
 
-export type DrawerAction = { kind: 'tab'; index: number } | { kind: 'screen'; name: string };
+export type DrawerAction =
+  | { kind: 'tab'; index: number }
+  | { kind: 'screen'; name: string }
+  | { kind: 'about' };
+
 export type DrawerItem = { label: string; icon: string; action: DrawerAction };
+export type DrawerGroup = { title: string; tone: 'primary' | 'accent' | 'subtext'; items: DrawerItem[] };
 
 /**
- * منوی همبرگری — به‌دستور کاربر فقط دو مقصد در آن مانده است.
+ * منوی همبرگری — به‌دستور کاربر همهٔ گزینه‌های صفحهٔ «بیشتر» به همین منو منتقل شدند
+ * و خودِ صفحهٔ «بیشتر» (تب پنجم) کامل حذف شد.
  *
- * بخش‌های «منوی اصلی» و «سایر امکانات» (حضور و غیاب، تکالیف، طرح درس، آزمون‌ساز و بانک
- * سؤال، برنامه هفتگی، آزمون‌های برنامه‌ریزی‌شده، برنامه‌ریز شخصی، تقویم آموزشی، گزارش‌ها،
- * مدیریت سال تحصیلی، تنظیمات و پشتیبانی و…) از منو حذف شدند؛ آن صفحه‌ها همچنان از
- * «بیشتر»، جست‌وجوی سراسری و میان‌برهای خانه در دسترس‌اند.
+ * فهرست نهایی (بدون هیچ مورد تکراری): هر مقصد دقیقاً یک‌بار در منو هست و همان
+ * گروه‌بندی سه‌بخشی پیشین صفحهٔ بیشتر را نگه داشته است:
+ *   ۱) کلاس و تدریس      ۲) برنامه و پرونده      ۳) برنامه و پشتیبانی
  *
- * با حذف بخش «سایر امکانات»، پاپ‌شیت «چینش سایر امکانات» هم کامل برداشته شد
- * (دیگر نه دکمهٔ «چینش» هست و نه نگه‌داشتن ۴ ثانیه‌ای؛ پس آن پاپ‌شیت هیچ‌گاه باز نمی‌شود).
+ * نکته: مقصدهای اصلی نوار پایین (خانه، کلاس‌ها، ابزارها، دستیار) در منو تکرار
+ * نشده‌اند؛ از نوار پایین و جست‌وجوی سراسری در دسترس‌اند.
+ *
+ * ضمناً پاپ‌شیت «چینش سایر امکانات» (که فقط برای بخش حذف‌شدهٔ «سایر امکانات» بود)
+ * کامل برداشته شده است.
  */
-export const MENU_ITEMS: DrawerItem[] = [
-  { label: 'پروفایل معلم', icon: 'person-outline', action: { kind: 'screen', name: 'Profile' } },
-  { label: 'درباره ما', icon: 'information-circle-outline', action: { kind: 'screen', name: 'About' } },
+export const MENU_GROUPS: DrawerGroup[] = [
+  {
+    title: 'کلاس و تدریس',
+    tone: 'primary',
+    items: [
+      { label: 'پروفایل معلم', icon: 'person-outline', action: { kind: 'screen', name: 'Profile' } },
+      { label: 'سوابق ارزشیابی و کارنامه', icon: 'archive-outline', action: { kind: 'screen', name: 'GradeRecords' } },
+      { label: 'مدیریت سال تحصیلی', icon: 'calendar-number-outline', action: { kind: 'screen', name: 'SchoolYear' } },
+      { label: 'برنامه هفتگی', icon: 'calendar-outline', action: { kind: 'screen', name: 'TeacherSchedule' } },
+    ],
+  },
+  {
+    title: 'برنامه و پرونده',
+    tone: 'accent',
+    items: [
+      { label: 'برنامه‌ریز شخصی', icon: 'list-outline', action: { kind: 'screen', name: 'Planner' } },
+      { label: 'تقویم آموزشی', icon: 'today-outline', action: { kind: 'screen', name: 'Calendar' } },
+      { label: 'گزارش‌ها', icon: 'analytics-outline', action: { kind: 'screen', name: 'Reports' } },
+    ],
+  },
+  {
+    title: 'برنامه و پشتیبانی',
+    tone: 'subtext',
+    items: [
+      { label: 'تنظیمات و پشتیبانی', icon: 'settings-outline', action: { kind: 'screen', name: 'Settings' } },
+      { label: 'درباره ما', icon: 'information-circle-outline', action: { kind: 'about' } },
+    ],
+  },
 ];
 
 export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScreen }: { visible: boolean; onClose: () => void; onTab: (i: number) => void; onScreen: (name: string, params?: any) => void; activeTab?: number; activeScreen?: string }) {
@@ -35,7 +68,7 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
   const insets = useSafeAreaInsets();
   const { data } = useStore();
   const slide = useRef(new Animated.Value(0)).current;
-  // اهداف راهنمای تصویری (بخش «سایر امکانات» حذف شده؛ هدف اصلی منو سر جایش است)
+  // هدف راهنمای تصویری (فقط هدف اصلی منو؛ بخش «سایر امکانات» حذف شده)
   const tMain = useTourTarget('drawer-main');
 
   useEffect(() => {
@@ -50,20 +83,25 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
 
   const run = (a: DrawerAction) => {
     onClose();
-    if (a.kind === 'tab') onTab(a.index); else onScreen(a.name);
+    if (a.kind === 'tab') onTab(a.index);
+    else if (a.kind === 'about') onScreen('About');
+    else onScreen(a.name);
   };
 
   const isActive = (action: DrawerAction) => action.kind === 'tab'
     ? !activeScreen && activeTab === action.index
-    : activeScreen === action.name;
+    : action.kind === 'screen' && activeScreen === action.name;
+
+  const toneOf = (tone: DrawerGroup['tone']) =>
+    tone === 'primary' ? theme.primary : tone === 'accent' ? theme.accent : theme.subtext;
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, flexDirection: 'row-reverse' }}>
         <Animated.View
           style={{
-            width: '80%',
-            maxWidth: 340,
+            width: '82%',
+            maxWidth: 344,
             backgroundColor: theme.bg,
             paddingTop: insets.top,
             transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [46, 0] }) }],
@@ -85,49 +123,65 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
                 accessibilityLabel="فرایند ارزشیابی"
               />
             </View>
-            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 12 }}>
-              <Image source={avatarSource(data.profile.avatarId as any, data.profile.gender)} style={{ width: 64, height: 64, borderRadius: 28, borderWidth: 2, borderColor: 'rgba(255,255,255,0.5)' }} contentFit="cover" transition={250} />
+            <Pressable
+              onPress={() => { onClose(); onScreen('Profile'); }}
+              accessibilityRole="button"
+              accessibilityLabel="پروفایل معلم"
+              style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 12, opacity: pressed ? 0.85 : 1 })}
+            >
+              <ProfilePhoto photoRef={(data.profile as any).photoRef} size={64} borderColor="rgba(255,255,255,0.5)" background="rgba(255,255,255,0.22)" />
               <View style={{ flex: 1 }}>
                 <T size={17} weight="800" color="#fff">{data.profile.teacherName}</T>
                 <T size={13} color="rgba(255,255,255,0.85)" style={{ marginTop: 2 }}>{(data.profile.schools && data.profile.schools[0]) || data.profile.school || data.profile.teachingGrades || 'معلم'}</T>
               </View>
-            </View>
+              <Ionicons name="chevron-back" size={18} color="rgba(255,255,255,0.8)" />
+            </Pressable>
           </LinearGradient>
 
           <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 20 }}>
             <View ref={tMain} collapsable={false} style={{ marginBottom: 6 }}>
-              <T size={12} weight="800" color={theme.muted} style={{ marginBottom: 6, marginTop: 6, paddingHorizontal: 6 }}>منو</T>
-              {MENU_ITEMS.map((it, ii) => (
-                <Stagger key={it.label} index={ii} step={22} offset={10}>
-                  <Pressable
-                    onPress={() => run(it.action)}
-                    accessibilityRole="button"
-                    accessibilityLabel={it.label}
-                    accessibilityState={{ selected: isActive(it.action) }}
-                    style={({ pressed }) => ({
-                      flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 12,
-                      borderRadius: 14, marginBottom: 4,
-                      backgroundColor: isActive(it.action) ? theme.primarySoft : pressed ? theme.cardAlt : theme.card,
-                      borderWidth: 1, borderColor: isActive(it.action) ? theme.primary + '55' : 'transparent',
+              <T size={12} weight="800" color={theme.muted} style={{ marginBottom: 6, marginTop: 2, paddingHorizontal: 6 }}>منو</T>
+              {MENU_GROUPS.map((group, gi) => {
+                const tone = toneOf(group.tone);
+                return (
+                  <View key={group.title} style={{ marginBottom: 8 }}>
+                    <T size={11.5} weight="700" color={theme.muted} style={{ marginBottom: 6, marginTop: gi === 0 ? 0 : 4, paddingHorizontal: 6 }}>{group.title}</T>
+                    {group.items.map((it, ii) => {
+                      const active = isActive(it.action);
+                      return (
+                        <Stagger key={it.label} index={ii} step={18} offset={8}>
+                          <Pressable
+                            onPress={() => run(it.action)}
+                            accessibilityRole="button"
+                            accessibilityLabel={it.label}
+                            accessibilityState={{ selected: active }}
+                            style={({ pressed }) => ({
+                              flexDirection: 'row-reverse', alignItems: 'center', gap: 11,
+                              paddingVertical: 11, paddingHorizontal: 11, borderRadius: 14, marginBottom: 4,
+                              backgroundColor: active ? theme.primarySoft : pressed ? theme.cardAlt : theme.card,
+                              borderWidth: 1, borderColor: active ? theme.primary + '55' : 'transparent',
+                              minHeight: 54,
+                            })}
+                          >
+                            <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: tone + '16', alignItems: 'center', justifyContent: 'center' }}>
+                              <Ionicons name={it.icon as any} size={19} color={tone} />
+                            </View>
+                            <T weight={active ? '800' : '600'} size={14.5} color={active ? theme.primary : theme.text} style={{ flex: 1 }} numberOfLines={1}>{it.label}</T>
+                            <Ionicons name="chevron-back" size={17} color={active ? theme.primary : theme.muted} />
+                          </Pressable>
+                        </Stagger>
+                      );
                     })}
-                  >
-                    <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                      <Ionicons name={it.icon as any} size={20} color={theme.primary} />
-                    </View>
-                    <T weight={isActive(it.action) ? '800' : '600'} size={15} color={isActive(it.action) ? theme.primary : theme.text} style={{ flex: 1 }} numberOfLines={1}>{it.label}</T>
-                    <Ionicons name="chevron-back" size={18} color={isActive(it.action) ? theme.primary : theme.muted} />
-                  </Pressable>
-                </Stagger>
-              ))}
+                  </View>
+                );
+              })}
             </View>
 
-            <Row style={{ justifyContent: 'center', alignItems: 'center', marginTop: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, gap: 0 }}>
-              <View style={{ alignItems: 'center' }}>
-                <T size={11.5} color={theme.muted}>فرایند ارزشیابی — دستیار هوشمند معلمان ایران</T>
-                <T size={11.5} color={theme.muted} style={{ marginTop: 3 }}>طراحی و توسعه: حمید عزیزی</T>
-                <T size={11.5} color={theme.muted} style={{ marginTop: 3 }}>© تمامی حقوق محفوظ است</T>
-              </View>
-            </Row>
+            <View style={{ alignItems: 'center', marginTop: 6, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }}>
+              <T size={11.5} color={theme.muted}>فرایند ارزشیابی — دستیار هوشمند معلمان ایران</T>
+              <T size={11.5} color={theme.muted} style={{ marginTop: 3 }}>طراحی و توسعه: حمید عزیزی</T>
+              <T size={11.5} color={theme.muted} style={{ marginTop: 3 }}>© تمامی حقوق محفوظ است</T>
+            </View>
           </ScrollView>
         </Animated.View>
         <Pressable

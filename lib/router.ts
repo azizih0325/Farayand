@@ -14,7 +14,13 @@
 export type RouteEntry = { name: string; params?: any };
 export type Route = { tab: number; stack: RouteEntry[] };
 
-export const TAB_COUNT = 5;
+/**
+ * چهار تب نوار پایین: خانه، کلاس‌های من، ابزارهای آموزشی، دستیار هوشمند.
+ * (به‌دستور کاربر صفحهٔ «بیشتر» حذف و گزینه‌هایش به منوی همبرگری منتقل شد.)
+ * رویهٔ parseHash عدد ۴ در نشانی‌های قدیمی (#/tab/4/...) را به ۳ می‌نشاند تا
+ * لینک‌های ذخیره‌شدهٔ کاربران قبلی هم بی‌خطا باز شوند.
+ */
+export const TAB_COUNT = 4;
 
 /** صفحه‌هایی که از راه نشانی اجازهٔ باز شدن دارند (سفیدلیست) */
 export const SCREEN_NAMES = [

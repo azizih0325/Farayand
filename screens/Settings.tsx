@@ -7,8 +7,9 @@ import { T, Card, Row, Field, Button, Sheet, useTheme, useLayout, SelectRow, Sec
 import { useStore, migrate, useFontScaleMode, useFontScaleSetter } from '../lib/store';
 import { openExternalUrl } from '../lib/security/urls';
 import { parseBackupText } from '../lib/security/backup';
-import { AVATARS } from '../lib/avatars';
-import { THEME_BY_AVATAR } from '../lib/theme';
+import { APP_THEMES, DEFAULT_THEME_ID, normalizeThemeId, type AppThemeId } from '../lib/theme';
+import { deleteProfilePhoto, pickProfilePhoto, PHOTO_PERMISSION_MESSAGE } from '../lib/avatars';
+import { ProfilePhoto } from '../components/ProfilePhoto';
 import { downloadBackup, pickBackupFile, platformLabel } from '../lib/backup';
 import { getAutoMeta, readAutoBackup, runAutoBackup, stampBackup, AutoMeta } from '../lib/autoBackup';
 import { loadJSON, saveJSONStrict, removeKey } from '../lib/storage';
@@ -67,6 +68,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
   const [transferPreview, setTransferPreview] = useState<TransferParseResult | null>(null);
   const [transferFileName, setTransferFileName] = useState('');
   const [transferMsg, setTransferMsg] = useState('');
+  const [photoMsg, setPhotoMsg] = useState('');
 
   // پرش به بخش هدف پس از اندازه‌گیری چیدمان (تا چند تلاش کوتاه، بدون پرش اشتباه)
   React.useEffect(() => {
@@ -268,7 +270,31 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
     setBackupMsg('به وضعیت پیش از بازیابی برگشت.');
     setTimeout(() => setBackupMsg(''), 4000);
   };
-  const setAvatar = (id: string, g: 'male' | 'female') => update((d) => ({ ...d, profile: { ...d.profile, avatarId: id, gender: g } }));
+  /** انتخاب تم رنگی برنامه (به‌دستور کاربر: تم‌ها ماندند، عکس‌های آواتار حذف شدند) */
+  const activeThemeId = normalizeThemeId((data.profile as any).themeId || (data.profile as any).avatarId || DEFAULT_THEME_ID);
+  const setTheme = (id: AppThemeId) => update((d) => ({ ...d, profile: { ...d.profile, themeId: id } }));
+  /** انتخاب عکس شخصی از گالری یا دوربین */
+  const choosePhoto = async (source: 'gallery' | 'camera') => {
+    setPhotoMsg('');
+    const res = await pickProfilePhoto(source);
+    if (!res.ok) {
+      if (res.reason === 'denied') setPhotoMsg(PHOTO_PERMISSION_MESSAGE);
+      else if (res.reason !== 'canceled') setPhotoMsg(res.message || 'انتخاب عکس ممکن نشد.');
+      return;
+    }
+    const prev = (data.profile as any).photoRef;
+    update((d) => ({ ...d, profile: { ...d.profile, photoRef: res.ref } }));
+    if (prev && prev !== res.ref) void deleteProfilePhoto(prev);
+    setPhotoMsg('عکس پروفایل ذخیره شد ✓');
+    setTimeout(() => setPhotoMsg(''), 4000);
+  };
+  const removePhoto = () => {
+    const prev = (data.profile as any).photoRef;
+    update((d) => ({ ...d, profile: { ...d.profile, photoRef: undefined } }));
+    if (prev) void deleteProfilePhoto(prev);
+    setPhotoMsg('عکس پروفایل برداشته شد.');
+    setTimeout(() => setPhotoMsg(''), 4000);
+  };
   const totalStudents = data.classes.reduce((a, c) => a + c.students.length, 0);
   const transferCounts = transferPreview ? countImportedRecords(transferPreview.data) : {};
   const transferSections = transferPreview ? transferPreview.sections.filter((key) => key !== 'transferMedia') : [];
@@ -330,34 +356,61 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
           onLayout={(e) => { sectionY.current.avatar = e.nativeEvent.layout.y; }}
           style={glow === 'avatar' ? { borderRadius: 14, borderWidth: 2, borderColor: theme.primary, padding: 4, backgroundColor: theme.primarySoft + '66' } : undefined}
         >
-        {(['male', 'female'] as const).map((g) => (
-          <View key={g} style={{ marginTop: 10, flexDirection: 'row-reverse', flexWrap: 'wrap', rowGap: 12, justifyContent: 'space-between' }}>
-            {AVATARS.filter((a) => a.gender === g).map((a) => {
-              const active = (data.profile.avatarId || (data.profile.gender === 'female' ? 'female-happy' : 'male-happy')) === a.id;
-              const pair = THEME_BY_AVATAR[a.id];
-              const ringColor = active ? theme.primary : theme.border;
-              return (
-                <Pressable
-                  key={a.id}
-                  onPress={() => setAvatar(a.id, a.gender)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`انتخاب آواتار ${a.id}`}
-                  style={{ width: '15.5%', alignItems: 'center' }}
-                >
-                  <View style={{ width: '100%', aspectRatio: 1, borderRadius: 999, borderWidth: active ? 3 : 1.5, borderColor: ringColor, padding: 2, backgroundColor: theme.card }}>
-                    <Image source={a.source} style={{ width: '100%', height: '100%', borderRadius: 999 }} />
+        {/* عکس شخصی معلم — به‌دستور کاربر: عکس‌های آمادهٔ آواتار کامل حذف شدند و
+            معلم عکس خودش را از گالری یا دوربین انتخاب می‌کند. */}
+        <Card style={{ marginTop: 10 }}>
+          <Row gap={12} style={{ alignItems: 'center' }}>
+            <ProfilePhoto photoRef={(data.profile as any).photoRef} size={72} borderColor={theme.border} background={theme.cardAlt} color={theme.muted} />
+            <View style={{ flex: 1 }}>
+              <T size={14} weight="800">عکس پروفایل من</T>
+              <T size={11.5} color={theme.muted} style={{ marginTop: 3, lineHeight: 18 }}>
+                عکس خودت را از گالری انتخاب کن یا با دوربین بگیر؛ همین عکس در منو و پروفایل دیده می‌شود.
+              </T>
+            </View>
+          </Row>
+          <Row gap={8} style={{ marginTop: 12 }}>
+            <Button label="انتخاب از گالری" icon="images-outline" variant="soft" onPress={() => void choosePhoto('gallery')} style={{ flex: 1 }} />
+            <Button label="گرفتن عکس" icon="camera-outline" variant="soft" onPress={() => void choosePhoto('camera')} style={{ flex: 1 }} />
+          </Row>
+          {(data.profile as any).photoRef ? (
+            <Button label="برداشتن عکس" icon="trash-outline" variant="ghost" onPress={removePhoto} style={{ marginTop: 8 }} />
+          ) : null}
+          {!!photoMsg && <T size={11.5} color={theme.primary} style={{ marginTop: 10, lineHeight: 19 }}>{photoMsg}</T>}
+        </Card>
+
+        {/* تم‌های رنگی برنامه — عکس آواتار حذف شد، پالت رنگ هر تم دست‌نخورده مانده است */}
+        <T size={12.5} weight="800" color={theme.muted} style={{ marginTop: 16, marginBottom: 8 }}>تم رنگی برنامه</T>
+        <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 }}>
+          {APP_THEMES.map((t) => {
+            const active = activeThemeId === t.id;
+            return (
+              <Pressable
+                key={t.id}
+                onPress={() => setTheme(t.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`انتخاب تم ${t.label}`}
+                accessibilityState={{ selected: active }}
+                style={{ width: '31.5%', alignItems: 'center' }}
+              >
+                <View style={{
+                  width: '100%', borderRadius: 14, overflow: 'hidden',
+                  borderWidth: active ? 3 : 1, borderColor: active ? theme.primary : theme.border,
+                  padding: 2, backgroundColor: theme.card,
+                }}>
+                  {/* پیش‌نمایش پالت: نوار رنگی تم + دو دایرهٔ تأکیدی */}
+                  <View style={{ height: 34, borderRadius: 10, backgroundColor: t.pair.light.bg, flexDirection: 'row-reverse', alignItems: 'center', gap: 5, paddingHorizontal: 8 }}>
+                    <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: t.pair.light.primary }} />
+                    <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: t.pair.light.accent }} />
+                    <View style={{ flex: 1 }} />
+                    <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: t.pair.dark.primary }} />
                   </View>
-                  {/* نشانهٔ کوچک رنگ تمِ همان آواتار */}
-                  <View style={{ flexDirection: 'row-reverse', gap: 3, marginTop: 5 }}>
-                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: pair.light.primary, borderWidth: active ? 1.5 : 0, borderColor: theme.text }} />
-                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: pair.light.accent }} />
-                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: pair.dark.primary }} />
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
+                </View>
+                <T size={11.5} weight={active ? '800' : '700'} color={active ? theme.primary : theme.text} numberOfLines={1} style={{ marginTop: 6 }}>{t.label}</T>
+                <T size={9.5} color={theme.muted} numberOfLines={1} style={{ marginTop: 2 }}>{t.hint}</T>
+              </Pressable>
+            );
+          })}
+        </View>
         </View>
 
         <View collapsable={false} onLayout={(e) => { sectionY.current.notifications = e.nativeEvent.layout.y; }}>

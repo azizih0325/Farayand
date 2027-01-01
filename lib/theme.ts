@@ -221,11 +221,11 @@ export const femaleDarkTheme: Theme = {
 
 
 /* ------------------------------------------------------------------ */
-/* تم‌های شش‌گانه — هر آواتار یک تم رنگی مستقل                          */
-/* آواتار سوم هر جنس همان تم فعلی است (سازگاری با ظاهر پیشین)          */
+/* ده تم رنگی مستقل (پیش‌تر هر آواتار یک تم داشت؛ آواتارها حذف شدند     */
+/* ولی پالت‌های رنگی دست‌نخورده ماندند و اکنون مستقیم انتخاب می‌شوند)    */
 /* ------------------------------------------------------------------ */
 
-/** آقا ۱ — آبی اقیانوسی */
+/** آبی اقیانوسی */
 export const blueLightTheme: Theme = {
   dark: false, bg: '#F5F8FE', card: '#FFFFFF', cardAlt: '#EAF1FD', text: '#0F1B33', subtext: '#46536E',
   muted: '#8894AC', border: '#E2E9F6', primary: '#2563EB', primaryDeep: '#1D4ED8', primarySoft: '#E5EDFD',
@@ -237,7 +237,7 @@ export const blueDarkTheme: Theme = {
   accent: '#93B7FF', success: '#34D399', warning: '#FBBF24', danger: '#F2686C', tabBar: '#101827', shadow: '#000000',
 };
 
-/** آقا ۲ — فیروزه‌ای */
+/** فیروزه‌ای */
 export const tealLightTheme: Theme = {
   dark: false, bg: '#F4FAFA', card: '#FFFFFF', cardAlt: '#E8F5F6', text: '#10302F', subtext: '#45605F',
   muted: '#8AA3A2', border: '#DCEDEE', primary: '#0E7C86', primaryDeep: '#0B5F67', primarySoft: '#E0F4F5',
@@ -249,7 +249,7 @@ export const tealDarkTheme: Theme = {
   accent: '#6AD6DE', success: '#34D399', warning: '#FBBF24', danger: '#F2686C', tabBar: '#0B1D1F', shadow: '#000000',
 };
 
-/** بانو ۱ — سرخابی */
+/** سرخابی */
 export const roseLightTheme: Theme = {
   dark: false, bg: '#FDF5F7', card: '#FFFFFF', cardAlt: '#FAE9EF', text: '#33101C', subtext: '#6E3F4E',
   muted: '#AE8B96', border: '#F5DFE6', primary: '#C2255C', primaryDeep: '#9D1B48', primarySoft: '#FBE4EC',
@@ -261,7 +261,7 @@ export const roseDarkTheme: Theme = {
   accent: '#FB93AE', success: '#34D399', warning: '#FBBF24', danger: '#F2686C', tabBar: '#1E1015', shadow: '#000000',
 };
 
-/** بانو ۲ — کهربایی */
+/** کهربایی */
 export const amberLightTheme: Theme = {
   dark: false, bg: '#FDF9F2', card: '#FFFFFF', cardAlt: '#FAF0E1', text: '#33220C', subtext: '#6B5133',
   muted: '#A89A85', border: '#F3E7D3', primary: '#B45309', primaryDeep: '#92400E', primarySoft: '#FDF0DD',
@@ -275,9 +275,7 @@ export const amberDarkTheme: Theme = {
 
 export const FONT = undefined; // system default; Persian renders fine
 
-/** نقشهٔ آواتار → تم: هر شش آواتار یک ظاهر رنگی مجزا دارند */
-
-// تم گرم نارنجی برای «نومعلم آقا»
+// تم گرم نارنجی
 export const orangeLightTheme: Theme = {
   dark: false, bg: '#FDF7F0', card: '#FFFFFF', cardAlt: '#F8EDE0', text: '#33220C', subtext: '#6B5133', muted: '#8A7458',
   border: '#F0E3D0', primary: '#D97A29', primaryDeep: '#A85A18', primarySoft: '#FAEADB', accent: '#E89A4F',
@@ -289,7 +287,7 @@ export const orangeDarkTheme: Theme = {
   success: '#34D399', warning: '#FBBF24', danger: '#F2686C', tabBar: '#1C1409', shadow: '#000000',
 };
 
-// تم فیروزه‌ای-خاکستری برای «نومعلم بانو»
+// تم فیروزه‌ای-خاکستری
 export const slateTealLightTheme: Theme = {
   dark: false, bg: '#F2F7F9', card: '#FFFFFF', cardAlt: '#E7F1F3', text: '#122A30', subtext: '#41606A', muted: '#62808B',
   border: '#DFEBEE', primary: '#3E9C96', primaryDeep: '#2A7370', primarySoft: '#DFF0EE', accent: '#6FBDB6',
@@ -301,7 +299,7 @@ export const slateTealDarkTheme: Theme = {
   success: '#34D399', warning: '#FBBF24', danger: '#F2686C', tabBar: '#0E1D22', shadow: '#000000',
 };
 
-// تم سبز برای «معلم مجرب آقا»
+// تم سبز
 export const greenLightTheme: Theme = {
   dark: false, bg: '#F3F8F2', card: '#FFFFFF', cardAlt: '#E9F3E8', text: '#1B2E1A', subtext: '#4A6647', muted: '#6C8768',
   border: '#DFEDDC', primary: '#2F7D4F', primaryDeep: '#1F5C38', primarySoft: '#DFF0E2', accent: '#5AA375',
@@ -313,7 +311,7 @@ export const greenDarkTheme: Theme = {
   success: '#34D399', warning: '#FBBF24', danger: '#F2686C', tabBar: '#101D12', shadow: '#000000',
 };
 
-// تم آلویی برای «معلم مجرب بانو»
+// تم آلویی
 export const plumLightTheme: Theme = {
   dark: false, bg: '#F9F4F8', card: '#FFFFFF', cardAlt: '#F4E9F1', text: '#33182B', subtext: '#6E4560', muted: '#8E6680',
   border: '#EEDFEA', primary: '#92557F', primaryDeep: '#6E3A5F', primarySoft: '#F2E2EE', accent: '#B57BA3',
@@ -326,24 +324,71 @@ export const plumDarkTheme: Theme = {
 };
 
 export type ThemePair = { light: Theme; dark: Theme };
-export const THEME_BY_AVATAR: Record<string, ThemePair> = {
-  'male-serious': { light: blueLightTheme, dark: blueDarkTheme },
-  'male-thoughtful': { light: tealLightTheme, dark: tealDarkTheme },
-  'male-happy': { light: lightTheme, dark: darkTheme },            // آقا ۳ = ظاهر فعلی
-  'female-serious': { light: roseLightTheme, dark: roseDarkTheme },
-  'female-thoughtful': { light: amberLightTheme, dark: amberDarkTheme },
-  'female-happy': { light: femaleLightTheme, dark: femaleDarkTheme }, // بانو ۳ = ظاهر فعلی
-  // آواتارهای جدید — «نومعلم» و «معلم مجرب» با تم اختصاصی خودشان
-  'male-nomoallem': { light: orangeLightTheme, dark: orangeDarkTheme },
-  'male-mojerreb': { light: greenLightTheme, dark: greenDarkTheme },
-  'female-nomoallem': { light: slateTealLightTheme, dark: slateTealDarkTheme },
-  'female-mojerreb': { light: plumLightTheme, dark: plumDarkTheme },
+
+/**
+ * فهرست تم‌های قابل انتخاب (به‌دستور کاربر: عکس‌های آواتار کامل پاک شدند ولی تم‌ها ماندند).
+ * هر تم همان پالت رنگی پیشین است؛ فقط دیگر به عکس آواتار گره نخورده و شناسه/برچسب
+ * فارسی مستقل دارد. «id»های قدیمی آواتار هم به‌عنوان نامک (alias) شناسایی می‌شوند تا
+ * داده‌های ذخیره‌شدهٔ کاربران قبلی (profile.avatarId) بی‌صدا به تم درست برسد.
+ */
+export type AppThemeId =
+  | 'blue' | 'teal' | 'violet' | 'rose' | 'amber' | 'aqua'
+  | 'orange' | 'slate' | 'green' | 'plum';
+
+export const APP_THEMES: { id: AppThemeId; label: string; hint: string; pair: ThemePair }[] = [
+  { id: 'blue', label: 'آبی اقیانوس', hint: 'آبی / نیلی', pair: { light: blueLightTheme, dark: blueDarkTheme } },
+  { id: 'teal', label: 'فیروزه‌ای', hint: 'فیروزه‌ای / سبزآبی', pair: { light: tealLightTheme, dark: tealDarkTheme } },
+  { id: 'violet', label: 'بنفش', hint: 'ظاهر پیش‌فرض برنامه', pair: { light: lightTheme, dark: darkTheme } },
+  { id: 'rose', label: 'سرخابی', hint: 'سرخابی / صورتی', pair: { light: roseLightTheme, dark: roseDarkTheme } },
+  { id: 'amber', label: 'کهربایی', hint: 'کهربایی / نارنجی', pair: { light: amberLightTheme, dark: amberDarkTheme } },
+  { id: 'aqua', label: 'ارغوانی', hint: 'ارغوانی / بنفش روشن', pair: { light: femaleLightTheme, dark: femaleDarkTheme } },
+  { id: 'orange', label: 'نارنجی گرم', hint: 'نارنجی / هلویی', pair: { light: orangeLightTheme, dark: orangeDarkTheme } },
+  { id: 'slate', label: 'فیروزه‌ای خاکستری', hint: 'خاکستری / فیروزه‌ای', pair: { light: slateTealLightTheme, dark: slateTealDarkTheme } },
+  { id: 'green', label: 'سبز', hint: 'سبز / لیمویی', pair: { light: greenLightTheme, dark: greenDarkTheme } },
+  { id: 'plum', label: 'آلویی', hint: 'بنفش تیره / صورتی', pair: { light: plumLightTheme, dark: plumDarkTheme } },
+];
+
+/** شناسه‌های قدیمی (شناسهٔ آواتارهای حذف‌شده) → شناسهٔ تم */
+export const LEGACY_THEME_ALIASES: Record<string, AppThemeId> = {
+  'male-serious': 'blue',
+  'male-thoughtful': 'teal',
+  'male-happy': 'violet',
+  'female-serious': 'rose',
+  'female-thoughtful': 'amber',
+  'female-happy': 'aqua',
+  'male-nomoallem': 'orange',
+  'male-mojerreb': 'green',
+  'female-nomoallem': 'slate',
+  'female-mojerreb': 'plum',
 };
 
-/** انتخاب تم بر اساس آواتار (و در صورت نبود آواتار، بر اساس جنس) */
+/** تم پیش‌فرض (ظاهر آشنای برنامه) */
+export const DEFAULT_THEME_ID: AppThemeId = 'violet';
+
+/** شناسهٔ معتبر تم؛ نامک‌های قدیمی و مقدارهای ناشناخته به تم پیش‌فرض می‌رسند */
+export function normalizeThemeId(id: string | undefined | null): AppThemeId {
+  if (!id) return DEFAULT_THEME_ID;
+  if (APP_THEMES.some((t) => t.id === id)) return id as AppThemeId;
+  return LEGACY_THEME_ALIASES[id] || DEFAULT_THEME_ID;
+}
+
+/** پالت روشن/تیرهٔ یک تم */
+export function themePair(id: string | undefined | null): ThemePair {
+  const key = normalizeThemeId(id);
+  return (APP_THEMES.find((t) => t.id === key) || APP_THEMES[0]).pair;
+}
+
+/** انتخاب تم بر اساس شناسهٔ تم */
+export function themeForId(id: string | undefined | null, dark: boolean): Theme {
+  const pair = themePair(id);
+  return dark ? pair.dark : pair.light;
+}
+
+/**
+ * سازگاری با فراخوانی‌های قبلی: پیش‌تر تم از روی آواتار انتخاب می‌شد.
+ * اکنون همان شناسهٔ آواتار به‌عنوان نامک تم تفسیر می‌شود (بدون هیچ عکس آواتار).
+ */
 export function themeForAvatar(avatarId: string | undefined, gender: 'male' | 'female' | undefined, dark: boolean): Theme {
-  const pair = avatarId ? THEME_BY_AVATAR[avatarId] : undefined;
-  if (pair) return dark ? pair.dark : pair.light;
-  if (gender === 'female') return dark ? femaleDarkTheme : femaleLightTheme;
-  return dark ? darkTheme : lightTheme;
+  const key = normalizeThemeId(avatarId || (gender === 'female' ? 'female-happy' : 'male-happy'));
+  return themeForId(key, dark);
 }

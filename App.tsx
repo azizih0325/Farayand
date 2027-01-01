@@ -25,17 +25,18 @@ import { TOUR_STORAGE_KEY, GUIDES, TOUR_SECTIONS, type TourSectionId } from './l
 import { useTourTarget } from './components/tour/registry';
 import { loadJSON, saveJSONStrict } from './lib/storage';
 import { toFa } from './lib/persian';
+import { APP_VERSION } from './lib/updates';
 import { Drawer } from './components/Drawer';
 import { T, useLayout, Sheet, Button, FAB } from './components/ui';
 import { TeacherHome } from './screens/teacher/TeacherHome';
 // بقیهٔ صفحه‌ها تنبل بارگذاری می‌شوند (وب: تکه‌های جدا، نیتیو: مستقیم)
 import {
   Attendance, TeacherSchedule, Planner, Calendar, Exams, Settings,
-  MyClass, AiAssistant, GradeBook, GradeRecords, SchoolYear, Homework, EdTools, MoreTeacher,
+  MyClass, AiAssistant, GradeBook, GradeRecords, SchoolYear, Homework, EdTools,
   Reports, LessonPlans, ExamBuilder, Profile, About, People, Farayand, prefetchScreens,
 } from './lib/lazyScreens';
 
-import { FadeSlide, PressableScale, useHaptics } from './components/motion';
+import { FadeSlide } from './components/motion';
 import { InstallBanner } from './components/InstallBanner';
 import { Splash } from './components/Splash';
 import { ScreenSkeleton } from './components/ScreenSkeleton';
@@ -55,13 +56,12 @@ const TABS = [
   { label: 'کلاس‌های من', short: 'کلاس‌ها', icon: 'school', iconOff: 'school-outline' },
   { label: 'ابزارهای آموزشی', short: 'ابزارها', icon: 'construct', iconOff: 'construct-outline' },
   { label: 'دستیار هوشمند', short: 'دستیار', icon: 'sparkles', iconOff: 'sparkles-outline' },
-  { label: 'بیشتر', short: 'بیشتر', icon: 'apps', iconOff: 'apps-outline' },
 ];
 
 type StackEntry = { name: string; params?: any };
 
 /** دکمهٔ تب پایین — هر تب هدف نورافکن آموزش بخشی خودش را دارد (tab-0 … tab-4) */
-function TabItem({ index, item, active, theme, onPress, haptics, onTabKey }: { index: number; item: (typeof TABS)[number]; active: boolean; theme: any; onPress: () => void; haptics: (k: any) => void; onTabKey?: (i: number) => void }) {
+function TabItem({ index, item, active, theme, onPress, onTabKey }: { index: number; item: (typeof TABS)[number]; active: boolean; theme: any; onPress: () => void; onTabKey?: (i: number) => void }) {
   const targetRef = useTourTarget(`tab-${index}`);
   const { width } = useWindowDimensions();
   const compact = width < 390;
@@ -132,10 +132,11 @@ function Shell() {
   const [tourOpen, setTourOpen] = useState(false);
   const [guideId, setGuideId] = useState<TourSectionId | 'intro'>('intro');
   const [helpOpen, setHelpOpen] = useState(false);
+  // کارت «درباره ما» — با حذف صفحهٔ «بیشتر»، این میان‌بر جای آن را در نوار پایین/دسکتاپ گرفته
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [askSample, setAskSample] = useState(false);
   const tabbarRef = useTourTarget('tabbar');
   const { clearSampleData, data: storeData } = useStore();
-  const haptics = useHaptics();
 
   // نوشتن نشانی با هر حرکت (push) و شنیدن دکمهٔ بازگشت مرورگر (popstate)
   const firstRoute = useRef(true);
@@ -295,7 +296,6 @@ function Shell() {
       case 1: return <MyClass navigate={navigate} />;
       case 2: return <EdTools navigate={navigate} goTab={goTab} />;
       case 3: return <AiAssistant />;
-      case 4: return <MoreTeacher navigate={navigate} />;
       default: return null;
     }
   };
@@ -303,7 +303,12 @@ function Shell() {
   return (
     <SnackbarProvider>
     <ContactSheetProvider>
-    <NavProvider value={{ openMenu, navigate, goTab, openSearch: () => setSearchOpen(true), openHelp: (section?: string) => (section ? startGuide(section as TourSectionId) : setHelpOpen(true)) }}>
+    <NavProvider value={{
+      openMenu, navigate, goTab,
+      openSearch: () => setSearchOpen(true),
+      openHelp: (section?: string) => (section ? startGuide(section as TourSectionId) : setHelpOpen(true)),
+      openAbout: () => setAboutOpen(true),
+    }}>
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <StatusBar style={theme.dark ? 'light' : 'dark'} />
         {/* معادل adjustResize برای اندروید ۱۵ (edge-to-edge) */}
@@ -325,7 +330,7 @@ function Shell() {
               </View>
             </View>
             {TABS.map((t, i) => (
-              <Pressable key={t.label} onPress={() => { haptics('light'); goTab(i); }} accessibilityRole="button" accessibilityLabel={t.label} accessibilityState={{ selected: tab === i }}
+              <Pressable key={t.label} onPress={() => goTab(i)} accessibilityRole="button" accessibilityLabel={t.label} accessibilityState={{ selected: tab === i }}
                 style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, marginBottom: 6, backgroundColor: tab === i ? theme.primarySoft : pressed ? theme.cardAlt : 'transparent', borderWidth: 1, borderColor: tab === i ? theme.primary + '35' : 'transparent' })}>
                 <View {...({ 'aria-hidden': true } as any)}>
                   <Ionicons name={(tab === i ? t.icon : t.iconOff) as any} size={21} color={tab === i ? theme.primary : theme.muted} />
@@ -370,9 +375,8 @@ function Shell() {
                 item={t}
                 active={tab === i}
                 theme={theme}
-                haptics={haptics}
                 onTabKey={(next) => { goTab(next); setTimeout(() => { const el = document.querySelectorAll('[role="tab"]')[next] as HTMLElement | null; el?.focus?.(); }, 30); }}
-                onPress={() => { haptics('light'); goTab(i); }}
+                onPress={() => goTab(i)}
               />
             ))}
           </View>
@@ -386,7 +390,7 @@ function Shell() {
             label="ثبت ارزشیابی"
             icon="add"
             bottom={(insets.bottom || 8) + (isDesktop ? 26 : 78)}
-            onPress={() => { haptics('light'); navigate('GradeBook'); }}
+            onPress={() => navigate('GradeBook')}
           />
         )}
         {!!saveError && (
@@ -479,6 +483,17 @@ function Shell() {
             <T size={13} weight="800" color="#fff" style={{ flex: 1 }}>آموزش کامل برنامه از ابتدا</T>
             <T size={10.5} color="#fff" style={{ opacity: 0.9 }}>۱۳ گام</T>
           </Pressable>
+        </Sheet>
+        <Sheet visible={aboutOpen} onClose={() => setAboutOpen(false)} title="درباره ما">
+          <View style={{ alignItems: 'center', paddingVertical: 6 }}>
+            <Image source={require('./assets/icon-256.png')} style={{ width: 76, height: 76, borderRadius: 18, marginBottom: 10 }} contentFit="cover" accessibilityLabel="نشان فرایند ارزشیابی" />
+            <T size={16} weight="800">فرایند ارزشیابی</T>
+            <T size={11.5} color={theme.subtext} style={{ marginTop: 4 }}>دستیار هوشمند معلمان ایران</T>
+            <T size={11} color={theme.muted} style={{ marginTop: 10 }}>نسخهٔ {toFa(APP_VERSION)}</T>
+            <T size={11.5} weight="700" color={theme.subtext} style={{ marginTop: 8 }}>طراحی و توسعه: حمید عزیزی</T>
+            <T size={11} color={theme.muted} style={{ marginTop: 4 }}>© تمامی حقوق محفوظ است</T>
+          </View>
+          <Button label="صفحهٔ کامل درباره ما" icon="information-circle-outline" variant="soft" onPress={() => { setAboutOpen(false); navigate('About'); }} style={{ marginTop: 12 }} />
         </Sheet>
         <Sheet visible={askSample} onClose={() => setAskSample(false)} title="داده‌های نمونه">
           <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 10, backgroundColor: theme.primarySoft, borderRadius: 14, padding: 12, marginBottom: 12 }}>

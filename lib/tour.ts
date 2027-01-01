@@ -71,7 +71,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'menu',
     title: 'همهٔ بخش‌ها از این منو',
-    body: 'با این دکمه، فهرست کامل بخش‌ها باز می‌شود: کتابخانهٔ منابع، ارتباط با والدین، برنامه‌ریز شخصی، پروندهٔ حرفه‌ای، گزارش‌ها، تقویم، تنظیمات و درباره ما.',
+    body: 'با این دکمه، فهرست کامل بخش‌ها باز می‌شود: پروفایل معلم، سوابق ارزشیابی و کارنامه، مدیریت سال تحصیلی، برنامه هفتگی، برنامه‌ریز شخصی، تقویم آموزشی، گزارش‌ها، تنظیمات و پشتیبانی و درباره ما.',
     icon: 'menu',
     target: 'menu',
     hint: 'بعداً همیشه از همین‌جا به همهٔ بخش‌ها دسترسی داری.',
@@ -98,7 +98,7 @@ export const TOUR_STEPS: TourStep[] = [
     title: 'آماده‌ای',
     body: 'همه‌چیز آماده است. معمولاً اولین کار این است که در «پروفایل معلم» مدارس و پایه‌های تدریست را ثبت کنی، بعد کلاس‌ها و دانش‌آموزانت را وارد کنی و حضور امروز را ثبت کنی.',
     icon: 'checkmark-circle-outline',
-    nav: { tab: 4 },
+    nav: { tab: 0 },
     placement: 'center',
     hint: 'آموزش را بعداً از «تنظیمات ← راهنمای تصویری برنامه» هم می‌توانی ببینی.',
   },
@@ -111,7 +111,7 @@ export const TOUR_STORAGE_KEY = 'farayand.tour.v1';
 /*  آموزش بخش‌به‌بخش — از دکمهٔ «راهنما»                               */
 /* ------------------------------------------------------------------ */
 
-export type TourSectionId = 'menu' | 'home' | 'classes' | 'edtools' | 'ai' | 'more';
+export type TourSectionId = 'menu' | 'home' | 'classes' | 'edtools' | 'ai';
 
 export const TOUR_SECTIONS: { id: TourSectionId; title: string; icon: string; sub: string }[] = [
   { id: 'menu', title: 'منو (همبرگری)', icon: 'menu', sub: 'همهٔ بخش‌ها: کلاس‌ها، کتابخانه، والدین، تنظیمات…' },
@@ -119,14 +119,13 @@ export const TOUR_SECTIONS: { id: TourSectionId; title: string; icon: string; su
   { id: 'classes', title: 'کلاس‌های من', icon: 'school-outline', sub: 'کلاس‌ها، دانش‌آموزان و پروندهٔ تحصیلی' },
   { id: 'edtools', title: 'ابزارهای آموزشی', icon: 'construct-outline', sub: 'حضور، نمرات، تکالیف، طرح درس و آزمون' },
   { id: 'ai', title: 'دستیار هوشمند', icon: 'sparkles-outline', sub: 'طرح درس، آزمون، محتوا و نگارش با هوش مصنوعی' },
-  { id: 'more', title: 'بیشتر و تنظیمات', icon: 'apps-outline', sub: 'کتابخانه، والدین، پرونده حرفه‌ای، گزارش و پشتیبانی' },
 ];
 
 const MENU_GUIDE: TourStep[] = [
   {
     id: 'g-menu-1',
     title: 'منوی همبرگری — کلید همهٔ بخش‌ها',
-    body: 'این دکمه در بالای همهٔ صفحه‌های اصلی هست. با یک ضربه، منوی کامل برنامه باز می‌شود: پنج مقصد اصلی بالا و بخش‌های تخصصی پایین‌تر.',
+    body: 'این دکمه در بالای همهٔ صفحه‌ها، سمت راست است. با یک ضربه، منوی کامل برنامه باز می‌شود: پروفایل معلم، سوابق ارزشیابی، سال تحصیلی، برنامه هفتگی، برنامه‌ریز، تقویم، گزارش‌ها، تنظیمات و درباره ما.',
     icon: 'menu',
     target: 'menu',
     nav: { tab: 0 },
@@ -134,12 +133,12 @@ const MENU_GUIDE: TourStep[] = [
   },
   {
     id: 'g-menu-2',
-    title: 'منوی اصلی — پنج مقصد همیشگی',
-    body: 'خانه، کلاس‌های من، ابزارهای آموزشی، دستیار هوشمند و بیشتر. هر کدام همان تب‌های نوار پایین هستند؛ از منو هم می‌توانی مستقیم بروی.',
+    title: 'منوی بخش‌ها — سه گروه',
+    body: 'گزینه‌های منو در سه گروه چیده شده‌اند: کلاس و تدریس، برنامه و پرونده، و برنامه و پشتیبانی. هر مقصد فقط یک‌بار آمده و تکراری نیست.',
     icon: 'list-outline',
     target: 'drawer-main',
     nav: { tab: 0, menu: true },
-    hint: 'بالای منو، نام تو و سال تحصیلی دیده می‌شود؛ با ضربه روی پروفایل به پروفایل معلم می‌روی.',
+    hint: 'بالای منو، عکس و نام تو دیده می‌شود؛ با ضربه روی آن به پروفایل معلم می‌روی.',
   },
   {
     id: 'g-menu-3',
@@ -300,35 +299,6 @@ const AI_GUIDE: TourStep[] = [
   },
 ];
 
-const MORE_GUIDE: TourStep[] = [
-  {
-    id: 'g-more-1',
-    title: 'تب بیشتر',
-    body: 'کتابخانهٔ منابع، ارتباط با والدین، برنامه‌ریز شخصی، پروندهٔ حرفه‌ای، گزارش‌ها، تقویم آموزشی، تنظیمات و پشتیبانی و پروفایل معلم اینجاست.',
-    icon: 'apps-outline',
-    target: 'more-list',
-    nav: { tab: 4 },
-    placement: 'center',
-  },
-  {
-    id: 'g-more-3',
-    title: 'برنامه‌ریز شخصی و تقویم',
-    body: 'کارهای شخصی با مهلت و اولویت، و رویدادهای کلاس روی تقویم شمسی با مناسبت‌ها، تعطیلات و آلارم — تا هیچ deadline مهمی گم نشود.',
-    icon: 'calendar-outline',
-    target: 'plan-stats',
-    nav: { screen: 'Planner' },
-  },
-  {
-    id: 'g-more-5',
-    title: 'تنظیمات و پشتیبانی',
-    body: 'در «تنظیمات و پشتیبانی» یادآورهای روزانه را روشن یا خاموش کن، تقویم و آلارم‌ها را تنظیم کن، ظاهر و اندازهٔ متن را تغییر بده و از بخش «داده‌ها و پشتیبان‌گیری» فایل پشتیبان بگیر یا بازیابی کن.',
-    icon: 'settings-outline',
-    target: 'settings-backup',
-    nav: { screen: 'Settings' },
-    placement: 'center',
-  },
-];
-
 export const GUIDES: Record<TourSectionId | 'intro', TourStep[]> = {
   intro: TOUR_STEPS,
   menu: MENU_GUIDE,
@@ -336,5 +306,4 @@ export const GUIDES: Record<TourSectionId | 'intro', TourStep[]> = {
   classes: CLASSES_GUIDE,
   edtools: EDTOOLS_GUIDE,
   ai: AI_GUIDE,
-  more: MORE_GUIDE,
 };

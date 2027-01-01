@@ -7,13 +7,13 @@ import { chromium } from 'playwright';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:4173/';
 const SCREENS = [
-  ['تب خانه', '#/tab/0'], ['کلاس من', '#/tab/1'], ['ابزارها', '#/tab/2'], ['دستیار', '#/tab/3'], ['بیشتر', '#/tab/4'],
+  ['تب خانه', '#/tab/0'], ['کلاس من', '#/tab/1'], ['ابزارها', '#/tab/2'], ['دستیار', '#/tab/3'], 
   ['حضور و غیاب', '#/tab/1/Attendance'], ['دفتر نمرات', '#/tab/1/GradeBook'], ['تکالیف', '#/tab/1/Homework'],
   ['طرح درس', '#/tab/2/LessonPlans'], ['آزمون‌ساز', '#/tab/2/ExamBuilder'], ['برنامه امتحانی', '#/tab/2/Exams'],
   ['برنامه هفتگی', '#/tab/1/TeacherSchedule'], ['تقویم', '#/tab/1/Calendar'], ['برنامه‌ریزی', '#/tab/1/Planner'],
   ['کتابخانه', '#/tab/2/Library'], ['ارتباط با والدین', '#/tab/2/ParentComm'], ['پیامک', '#/tab/2/Sms'],
   ['جلسات', '#/tab/1/Meetings'], ['افراد', '#/tab/1/People'], ['گزارش‌ها', '#/tab/2/Reports'],
-  ['پروفایل', '#/tab/4/Profile'], ['رشد حرفه‌ای', '#/tab/4/Growth'], ['تنظیمات', '#/tab/4/Settings'], ['درباره', '#/tab/4/About'],
+  ['پروفایل', '#/tab/3/Profile'], ['رشد حرفه‌ای', '#/tab/3/Growth'], ['تنظیمات', '#/tab/3/Settings'], ['درباره', '#/tab/3/About'],
 ];
 const DESTRUCTIVE = /پاک|حذف|بازنشانی|خروج از حساب|حذف حساب|لغو اشتراک|بستن حساب/;
 const DISMISS = ['بستن', 'لغو', 'انصراف', 'بعداً', 'دیگر نشان نده', 'باشه', 'متوجه شدم', 'تأیید'];

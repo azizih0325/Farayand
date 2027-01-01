@@ -12,6 +12,8 @@ import { T, Card, Row, Field, Button, Dropdown, useTheme, useLayout, SectionHead
 import { useStore, academicYearOptions } from '../../lib/store';
 import { toFa, todayJalali } from '../../lib/persian';
 import { ALL_GRADES, subjectsForGrade } from '../../lib/teacher/taxonomy';
+import { ProfilePhoto } from '../../components/ProfilePhoto';
+import { deleteProfilePhoto, pickProfilePhoto, PHOTO_PERMISSION_MESSAGE } from '../../lib/avatars';
 
 /** ماژول ۱ PRD — پروفایل معلم (نسخهٔ محلی؛ ورود با OTP در فاز بک‌اند طبق معماری PRD) */
 export function Profile({ onBack }: { onBack: () => void }) {
@@ -29,6 +31,30 @@ export function Profile({ onBack }: { onBack: () => void }) {
   const [gradeSet, setGradeSet] = useState<Set<string>>(new Set(String(p.teachingGrades || '').split(/[،,]/).map((x: string) => x.trim()).filter(Boolean)));
   const [subjectSet, setSubjectSet] = useState<Set<string>>(new Set(String(p.teachingSubjects || '').split(/[،,]/).map((x: string) => x.trim()).filter(Boolean)));
   const [msg, setMsg] = useState('');
+  const [photoMsg, setPhotoMsg] = useState('');
+
+  /** انتخاب عکس شخصی از گالری یا دوربین */
+  const choosePhoto = async (source: 'gallery' | 'camera') => {
+    setPhotoMsg('');
+    const res = await pickProfilePhoto(source);
+    if (!res.ok) {
+      if (res.reason === 'denied') setPhotoMsg(PHOTO_PERMISSION_MESSAGE);
+      else if (res.reason !== 'canceled') setPhotoMsg(res.message || 'انتخاب عکس ممکن نشد.');
+      return;
+    }
+    const prev = (p as any).photoRef;
+    update((d) => ({ ...d, profile: { ...(d.profile as any), photoRef: res.ref } }));
+    if (prev && prev !== res.ref) void deleteProfilePhoto(prev);
+    setPhotoMsg('عکس پروفایل ذخیره شد ✓');
+    setTimeout(() => setPhotoMsg(''), 4000);
+  };
+  const removePhoto = () => {
+    const prev = (p as any).photoRef;
+    update((d) => ({ ...d, profile: { ...(d.profile as any), photoRef: undefined } }));
+    if (prev) void deleteProfilePhoto(prev);
+    setPhotoMsg('عکس پروفایل برداشته شد.');
+    setTimeout(() => setPhotoMsg(''), 4000);
+  };
 
   const setYear = (y: string) => update((d) => ({ ...d, academicYear: y }));
   const yearOptions = useMemo(() => {
@@ -70,6 +96,26 @@ export function Profile({ onBack }: { onBack: () => void }) {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header onBack={onBack} title="پروفایل معلم" subtitle="اطلاعات شخصی و حرفه‌ای حساب شما" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 110, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+        {/* عکس شخصی معلم — به‌دستور کاربر، عکس‌های آمادهٔ آواتار حذف شدند و
+            معلم عکس خودش را از گالری یا دوربین انتخاب می‌کند. */}
+        <Card>
+          <Row gap={12} style={{ alignItems: 'center' }}>
+            <ProfilePhoto photoRef={(p as any).photoRef} size={68} borderColor={theme.border} background={theme.cardAlt} color={theme.muted} />
+            <View style={{ flex: 1 }}>
+              <T size={13.5} weight="800">عکس پروفایل</T>
+              <T size={11} color={theme.muted} style={{ marginTop: 3, lineHeight: 18 }}>از گالری انتخاب کن یا با دوربین بگیر.</T>
+            </View>
+          </Row>
+          <Row gap={8} style={{ marginTop: 10 }}>
+            <Button label="گالری" icon="images-outline" variant="soft" onPress={() => void choosePhoto('gallery')} style={{ flex: 1 }} />
+            <Button label="دوربین" icon="camera-outline" variant="soft" onPress={() => void choosePhoto('camera')} style={{ flex: 1 }} />
+          </Row>
+          {(p as any).photoRef ? (
+            <Button label="برداشتن عکس" icon="trash-outline" variant="ghost" onPress={removePhoto} style={{ marginTop: 8 }} />
+          ) : null}
+          {!!photoMsg && <T size={11} color={theme.primary} style={{ marginTop: 9, lineHeight: 18 }}>{photoMsg}</T>}
+        </Card>
+
         <Card style={{ paddingVertical: 13 }}>
           <Row gap={12}>
             <Ionicons name="information-circle-outline" size={24} color={theme.primary} />

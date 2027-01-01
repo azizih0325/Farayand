@@ -92,7 +92,7 @@ export function seed(): DataShape {
     },
     farayandAppearance: { themeId: 'aurora', fontFamily: 'vazirmatn', density: 'comfortable', radius: 12, darkMode: 'auto' },
     farayandSecurity: { pinEnabled: false, biometricEnabled: false, biometricForDeleteYear: true },
-    profile: { school: '', teacherName: 'حمید عزیزی', level: 'ابتدایی', gender: 'male', avatarId: 'male-happy', degreeLevel: 'کارشناسی ارشد', degreeField: 'مدیریت آموزشی', degreeOrientation: '', officialYears: '', phone: '' },
+    profile: { school: '', teacherName: 'حمید عزیزی', level: 'ابتدایی', gender: 'male', themeId: 'violet', degreeLevel: 'کارشناسی ارشد', degreeField: 'مدیریت آموزشی', degreeOrientation: '', officialYears: '', phone: '' },
   };
   // شناسنامهٔ دادهٔ نمونه — «حذف داده‌های نمونه» فقط همین‌ها را پاک می‌کند
   // تا دانش‌آموزان/محتوایی که معلم بعداً اضافه کرده از بین نرود.

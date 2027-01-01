@@ -3,7 +3,6 @@ import { Animated, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Ionicons } from '../lib/icons';
 import { primaryActionColor } from '../lib/theme';
 import { T, useTheme } from './ui';
-import { useHaptics } from './motion';
 import { useTourTarget } from './tour/registry';
 
 export type SegItem = { key: string; label: string; icon?: string; /** اندازهٔ قلم برچسب */ size?: number };
@@ -30,7 +29,6 @@ function SegCell({ item, active, tourId, onPress }: { item: SegItem; active: boo
 /** کنترل بخش‌بندی‌شدهٔ راست‌به‌چپ با نشانگر متحرک */
 export function Segmented({ items, value, onChange, style, tourPrefix }: { items: SegItem[]; value: string; onChange: (k: string) => void; style?: any; /** با دادن پیشوند، هر گزینه هدف نورافکن راهنما می‌شود (مثل edu-attendance) */ tourPrefix?: string }) {
   const theme = useTheme();
-  const haptics = useHaptics();
   const idx = Math.max(0, items.findIndex((i) => i.key === value));
   const anim = useRef(new Animated.Value(idx)).current;
   const [w, setW] = React.useState(0);
@@ -71,7 +69,7 @@ export function Segmented({ items, value, onChange, style, tourPrefix }: { items
             item={it}
             active={it.key === value}
             tourId={tourPrefix ? `${tourPrefix}-${it.key}` : undefined}
-            onPress={() => { haptics('light'); onChange(it.key); }}
+            onPress={() => onChange(it.key)}
           />
         ))}
       </View>

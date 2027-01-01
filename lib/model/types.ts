@@ -279,7 +279,17 @@ export type DataShape = {
   farayandAppearance?: import('../farayand/types').FarayandAppearanceSettings;
   /** تنظیمات امنیت و قفل برنامه (PIN / بیومتریک) */
   farayandSecurity?: import('../farayand/types').FarayandSecuritySettings;
-  profile: { school: string; teacherName: string; province?: string; city?: string; schools?: string[]; teachingGrades?: string; teachingSubjects?: string; level?: string; gender?: 'male' | 'female'; avatarId?: string; degreeLevel?: string; degreeField?: string; degreeOrientation?: string; officialYears?: string; phone?: string };
+  profile: {
+    school: string; teacherName: string; province?: string; city?: string; schools?: string[]; teachingGrades?: string; teachingSubjects?: string; level?: string;
+    gender?: 'male' | 'female';
+    /** @deprecated عکس‌های آمادهٔ آواتار حذف شدند؛ فقط برای خواندن دادهٔ قدیمی نگه داشته شده */
+    avatarId?: string;
+    /** تم رنگی انتخاب‌شدهٔ برنامه (lib/theme → APP_THEMES) */
+    themeId?: string;
+    /** ارجاع کوتاه عکس شخصی معلم (lib/avatars → photo:<id>) */
+    photoRef?: string;
+    degreeLevel?: string; degreeField?: string; degreeOrientation?: string; officialYears?: string; phone?: string;
+  };
 };
 
 export const RECORD_META: Record<StudentRecordType, { label: string; icon: string }> = {

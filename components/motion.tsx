@@ -10,19 +10,13 @@ const NATIVE_DRIVER = !IS_WEB;
 // ---------------------------------------------------------------- haptics
 export type HapticStyle = 'light' | 'medium' | 'success' | 'warning';
 
+/**
+ * به‌دستور کاربر: ویبره هنگام جابه‌جایی بین صفحه‌ها کامل حذف شد.
+ * این تابع برای سازگاری با فراخوانی‌های موجود مانده ولی هیچ لرزشی ایجاد نمی‌کند
+ * (نه expo-haptics صدا زده می‌شود، نه Vibration).
+ */
 export function useHaptics() {
-  return useCallback(async (style: HapticStyle = 'light') => {
-    if (IS_WEB) return;
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const Haptics = require('expo-haptics');
-      if (style === 'success') await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      else if (style === 'warning') await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      else await Haptics.impactAsync(style === 'medium' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light);
-    } catch {
-      /* haptics unavailable (web / sim) */
-    }
-  }, []);
+  return useCallback(async (_style: HapticStyle = 'light') => undefined, []);
 }
 
 // ---------------------------------------------------------------- tween
@@ -60,7 +54,6 @@ type PressProps = {
 
 export function PressableScale({ children, onPress, style, haptic = 'light', scaleTo = 0.965, disabled, accessibilityLabel, accessibilityRole = 'button', innerRef }: PressProps) {
   const scale = useRef(new Animated.Value(1)).current;
-  const haptics = useHaptics();
 
   const to = (v: number) =>
     Animated.spring(scale, { toValue: v, useNativeDriver: NATIVE_DRIVER, speed: 40, bounciness: 6 }).start();
@@ -73,10 +66,7 @@ export function PressableScale({ children, onPress, style, haptic = 'light', sca
       disabled={disabled}
       onPressIn={() => to(scaleTo)}
       onPressOut={() => to(1)}
-      onPress={() => {
-        if (haptic) haptics(haptic);
-        onPress?.();
-      }}
+      onPress={() => onPress?.()}
       style={style}
     >
       <Animated.View style={{ transform: [{ scale }] }}>{children}</Animated.View>

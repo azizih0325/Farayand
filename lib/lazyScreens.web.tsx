@@ -55,9 +55,6 @@ export const EdTools = edTools.Component;
 const aiAssistant = makeLazy(() => import('../screens/teacher/AiAssistant'), 'AiAssistant');
 export const AiAssistant = aiAssistant.Component;
 
-const moreTeacher = makeLazy(() => import('../screens/teacher/MoreTeacher'), 'MoreTeacher');
-export const MoreTeacher = moreTeacher.Component;
-
 const farayand = makeLazy(() => import('../screens/teacher/Farayand'), 'Farayand');
 export const Farayand = farayand.Component;
 
@@ -123,7 +120,6 @@ export function prefetchScreens(): void {
     // تب‌ها و دو مسیر پرکاربرد روزمره (کلاس‌ها و حضور و غیاب) اول از همه
     void myClass.preload();
     void edTools.preload();
-    void moreTeacher.preload();
     void people.preload();
     void attendance.preload();
     // سنگین‌ترین تکه آخر از همه؛ اگر کاربر همان‌جا برود، Suspense اسکلت نشان می‌دهد

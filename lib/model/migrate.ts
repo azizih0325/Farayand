@@ -8,9 +8,9 @@
  * ------------------------------------------------------------------ */
 import { seed } from './seed';
 import type { DataShape } from './types';
+import { normalizeThemeId } from '../theme';
 
 // ---------- Migration ----------
-const AVATAR_ID_SET = ['male-serious', 'male-thoughtful', 'male-happy', 'female-serious', 'female-thoughtful', 'female-happy'];
 
 /** بخش‌هایی که «پیکربندی»اند و اگر نبودند، مقدار پیش‌فرض می‌گیرند */
 const CONFIG_KEYS = ['calendarSettings', 'academicYears', 'profile', 'schedulePeriods', 'teacherSchedulePeriods', 'hiddenLibraryIds',
@@ -82,7 +82,10 @@ export function migrate(loaded: Partial<DataShape> & Record<string, any>): DataS
       province: rawProfile.province, city: rawProfile.city,
       schools: Array.isArray(rawProfile.schools) ? rawProfile.schools.filter((school: unknown) => typeof school === 'string') : undefined,
       teachingGrades: rawProfile.teachingGrades, teachingSubjects: rawProfile.teachingSubjects,
-      level: rawProfile.level, gender: rawProfile.gender, avatarId: rawProfile.avatarId,
+      level: rawProfile.level, gender: rawProfile.gender,
+      // عکس‌های آمادهٔ آواتار حذف شدند؛ فقط شناسهٔ تم و عکس شخصی معلم می‌ماند
+      themeId: rawProfile.themeId || rawProfile.avatarId,
+      photoRef: typeof rawProfile.photoRef === 'string' && rawProfile.photoRef ? rawProfile.photoRef : undefined,
       degreeLevel: rawProfile.degreeLevel, degreeField: rawProfile.degreeField,
       degreeOrientation: rawProfile.degreeOrientation, officialYears: rawProfile.officialYears,
       phone: rawProfile.phone,
@@ -130,12 +133,17 @@ export function migrate(loaded: Partial<DataShape> & Record<string, any>): DataS
       ? (loaded as any).sampleIds
       : undefined;
 
-  // ۴) آواتار معتبر
+  // ۴) تم معتبر — عکس آواتار حذف شد؛ شناسهٔ قدیمی آواتار به نامک تم تبدیل می‌شود
   const gender: 'male' | 'female' = base.profile?.gender === 'female' ? 'female' : 'male';
-  const avatar = base.profile?.avatarId;
-  if (!avatar || !AVATAR_ID_SET.includes(avatar)) {
-    base.profile = { ...(base.profile as any), gender, avatarId: gender === 'female' ? 'female-happy' : 'male-happy' };
-  }
+  const rawTheme = (base.profile as any)?.themeId || base.profile?.avatarId;
+  base.profile = {
+    ...(base.profile as any),
+    gender,
+    themeId: normalizeThemeId(rawTheme || (gender === 'female' ? 'female-happy' : 'male-happy')),
+    // avatarId دیگر نوشته نمی‌شود (عکس‌های آواتار پاک شده‌اند)
+    avatarId: undefined,
+    photoRef: typeof (base.profile as any)?.photoRef === 'string' && (base.profile as any).photoRef ? (base.profile as any).photoRef : undefined,
+  };
 
   return base as DataShape;
 }
