@@ -158,7 +158,7 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
 
             <SectionHeader icon="analytics-outline" title="ارزشیابی توصیفی دانش‌آموزان" subtitle="تعداد ارزشیابی‌های توصیفی ثبت‌شده برای هر دانش‌آموز" />
             {studentsDesc.length === 0 ? (
-              <EmptyState icon="document-text-outline" title="ارزشیابی ثبت نشده" subtitle="در دفتر نمرات برای دانش‌آموزان ارزشیابی توصیفی ثبت کن تا گزارش ساخته شود" />
+              <EmptyState icon="document-text-outline" title="ارزشیابی ثبت نشده" subtitle="در صفحهٔ «ثبت ارزشیابی» برای دانش‌آموزان سطح عملکرد ثبت کن تا گزارش ساخته شود" />
             ) : studentsDesc.map(({ s, count }) => (
               <Card key={s.id} style={{ marginBottom: 9, paddingVertical: 11 }} onPress={() => navigate('People', { classId: cls.id, studentId: s.id })}>
                 <Row style={{ justifyContent: 'space-between' }}>

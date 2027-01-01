@@ -18,6 +18,8 @@ export { Exams } from '../screens/Exams';
 export { Settings } from '../screens/Settings';
 export { People } from '../screens/People';
 export { GradeBook } from '../screens/teacher/GradeBook';
+export { GradeRecords } from '../screens/teacher/GradeRecords';
+export { SchoolYear } from '../screens/teacher/SchoolYear';
 export { Homework } from '../screens/teacher/Homework';
 export { Reports } from '../screens/teacher/Reports';
 export { LessonPlans } from '../screens/teacher/LessonPlans';

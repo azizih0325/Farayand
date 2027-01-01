@@ -19,7 +19,8 @@ export type DrawerItem = { label: string; icon: string; action: DrawerAction };
 const MAIN_ITEMS: DrawerItem[] = [
   { label: 'خانه', icon: 'home-outline', action: { kind: 'tab', index: 0 } },
   { label: 'کلاس‌های من', icon: 'school-outline', action: { kind: 'tab', index: 1 } },
-  { label: 'ارزشیابی', icon: 'ribbon-outline', action: { kind: 'screen', name: 'GradeBook' } },
+  { label: 'ثبت ارزشیابی', icon: 'ribbon-outline', action: { kind: 'screen', name: 'GradeBook' } },
+  { label: 'سوابق ارزشیابی', icon: 'archive-outline', action: { kind: 'screen', name: 'GradeRecords' } },
   { label: 'ابزارهای آموزشی', icon: 'construct-outline', action: { kind: 'tab', index: 2 } },
   { label: 'دستیار هوشمند', icon: 'sparkles-outline', action: { kind: 'tab', index: 3 } },
   { label: 'بیشتر', icon: 'apps-outline', action: { kind: 'tab', index: 4 } },
@@ -37,6 +38,7 @@ const MORE_ITEMS: DrawerItem[] = [
   { label: 'برنامه‌ریز شخصی', icon: 'flag-outline', action: { kind: 'screen', name: 'Planner' } },
   { label: 'تقویم آموزشی', icon: 'calendar-outline', action: { kind: 'screen', name: 'Calendar' } },
   { label: 'گزارش‌ها', icon: 'analytics-outline', action: { kind: 'screen', name: 'Reports' } },
+  { label: 'مدیریت سال تحصیلی', icon: 'calendar-number-outline', action: { kind: 'screen', name: 'SchoolYear' } },
   { label: 'تنظیمات و پشتیبانی', icon: 'settings-outline', action: { kind: 'screen', name: 'Settings' } },
   { label: 'درباره ما', icon: 'information-circle-outline', action: { kind: 'screen', name: 'About' } },
 ];

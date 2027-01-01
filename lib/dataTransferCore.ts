@@ -41,7 +41,7 @@ export const TRANSFER_SECTIONS: TransferSection[] = [
   { key: 'documents', label: 'اسناد و بایگانی', shape: 'array' },
   { key: 'calendarSettings', label: 'تنظیمات تقویم', shape: 'single' },
   { key: 'plans', label: 'برنامه‌ریز', shape: 'array' },
-  { key: 'grades', label: 'دفتر نمرات', shape: 'array' },
+  { key: 'grades', label: 'ثبت ارزشیابی', shape: 'array' },
   { key: 'homework', label: 'تکالیف', shape: 'array' },
   { key: 'portfolio', label: 'پرونده حرفه‌ای', shape: 'array' },
   { key: 'lessonPlans', label: 'طرح درس', shape: 'array' },

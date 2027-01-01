@@ -26,12 +26,12 @@ import { useTourTarget } from './components/tour/registry';
 import { loadJSON, saveJSONStrict } from './lib/storage';
 import { toFa } from './lib/persian';
 import { Drawer } from './components/Drawer';
-import { T, useLayout, Sheet, Button } from './components/ui';
+import { T, useLayout, Sheet, Button, FAB } from './components/ui';
 import { TeacherHome } from './screens/teacher/TeacherHome';
 // بقیهٔ صفحه‌ها تنبل بارگذاری می‌شوند (وب: تکه‌های جدا، نیتیو: مستقیم)
 import {
   Attendance, TeacherSchedule, Planner, Calendar, Exams, Settings,
-  MyClass, AiAssistant, GradeBook, Homework, EdTools, MoreTeacher,
+  MyClass, AiAssistant, GradeBook, GradeRecords, SchoolYear, Homework, EdTools, MoreTeacher,
   Reports, LessonPlans, ExamBuilder, Profile, About, People, Farayand, prefetchScreens,
 } from './lib/lazyScreens';
 
@@ -276,6 +276,8 @@ function Shell() {
       case 'Planner': return <Planner onBack={goBack} />;
       case 'Calendar': return <Calendar onBack={goBack} />;
       case 'GradeBook': return <GradeBook onBack={goBack} />;
+      case 'GradeRecords': return <GradeRecords onBack={goBack} />;
+      case 'SchoolYear': return <SchoolYear onBack={goBack} />;
       case 'Homework': return <Homework onBack={goBack} />;
       case 'LessonPlans': return <LessonPlans onBack={goBack} />;
       case 'ExamBuilder': return <ExamBuilder onBack={goBack} />;
@@ -375,6 +377,16 @@ function Shell() {
             ))}
           </View>
           </View>
+        )}
+        {/* دکمهٔ سریع «ثبت ارزشیابی» — پایین سمت چپ، در همهٔ صفحه‌ها
+            (در خودِ صفحهٔ «ثبت ارزشیابی» که همان‌جاییم، تکرار نمی‌شود) */}
+        {!(stack.length > 0 && stack[stack.length - 1].name === 'GradeBook') && (
+          <FAB
+            label="ثبت ارزشیابی"
+            icon="add"
+            bottom={(insets.bottom || 8) + (stack.length === 0 && !isDesktop && keyboardHeight === 0 ? 78 : 26)}
+            onPress={() => { haptics('light'); navigate('GradeBook'); }}
+          />
         )}
         {!!saveError && (
           <View style={{ position: 'absolute', left: 12, right: 12, top: (insets.top || 8) + 6 }}>

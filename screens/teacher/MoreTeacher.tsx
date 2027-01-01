@@ -30,6 +30,8 @@ const GROUPS: { title: string; tone: 'primary' | 'accent' | 'subtext'; items: It
     tone: 'primary',
     items: [
       { icon: 'person-outline', title: 'پروفایل معلم', subtitle: 'اطلاعات شخصی، مدارس، پایه‌ها و دروس تدریسی', screen: 'Profile' },
+      { icon: 'archive-outline', title: 'سوابق ارزشیابی و کارنامه', subtitle: 'آرشیو کامل، کارنامهٔ ماهانه و سالانه با خروجی PDF و تصویر', screen: 'GradeRecords' },
+      { icon: 'calendar-number-outline', title: 'مدیریت سال تحصیلی', subtitle: 'سال تحصیلی فعال، اطلاعات مدرسه، مدیر و معلم', screen: 'SchoolYear' },
       { icon: 'calendar-outline', title: 'برنامه هفتگی', subtitle: 'برنامهٔ شخصی روزها و زنگ‌های تدریس', screen: 'TeacherSchedule' },
     ],
   },

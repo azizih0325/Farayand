@@ -143,7 +143,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
     'دستیار هوشمند': { detail: 'طرح درس و محتوای آموزشی', color: theme.accent },
     'کلاس‌های من': { detail: `${toFa(summaries.length)} کلاس • ${toFa(studentCount)} دانش‌آموز`, color: theme.warning },
     'تکالیف': { detail: 'پیگیری تمرین‌ها', color: theme.primary },
-    'ارزشیابی': { detail: 'ثبت ارزشیابی توصیفی', color: theme.success },
+    'ارزشیابی': { detail: 'ثبت ارزشیابی توصیفی چهار سطحی', color: theme.success },
     'پیام به اولیا': { detail: 'ارتباط محترمانه و سریع', color: theme.warning },
   };
   // ترتیب و نمایش دلخواه معلم (homeQuick)؛ تعریف‌نشده = همان پیش‌فرض

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { existsSync, readdirSync } from 'node:fs';
 import { toJalali, toGregorian, toEn, jalaliKey, todayKeyJ } from '../lib/persian';
+import { monthKeyOf, monthLabel, monthsWithData, buildStudentReport, buildRosterReport, studentReportHtml, studentReportSvg, rosterReportHtml, reportFileName } from '../lib/teacher/gradeRecords';
 import { alarmDate, upcomingAlarms } from '../lib/alarmMath';
 import { filterYear, inYear } from '../lib/yearFilter';
 import { parseHash, toHash, TAB_COUNT } from '../lib/router';
@@ -328,7 +329,7 @@ test('انتقال CSV: متن فارسی، نقل‌قول، خط چندگان�
     lessonPlans: [{ id: 'old', grade: 'هفتم', subject: 'علوم', topic: 'آب و زندگی', kind: 'سالانه', body: 'متن فارسی، با ویرگول\nو سطر دوم', dateKey: '1402-01-03', year: '1401-1402' }],
     questions: [{ id: 'q1', grade: 'هفتم', subject: 'فارسی', chapter: 'درس اول', type: 'تشریحی', text: 'چرا آسمان آبی است؟', options: [], answer: 'پاسخ نمونه', difficulty: 'متوسط', score: 2 }],
     academicYear: '1405-1406',
-    moduleOrder: ['طرح درس', 'دفتر نمرات'],
+    moduleOrder: ['طرح درس', 'ثبت ارزشیابی'],
     homeQuick: ['حضور و غیاب', 'تکالیف'],
     profile: { school: 'مدرسهٔ نمونه', teacherName: 'مریم رضایی' },
   } as any;
@@ -975,14 +976,14 @@ test('جست‌وجو: «امتحان» و مترادف‌هایش بخش امت
   // «آزمون» هم آزمون‌ساز را می‌آورد و هم امتحانات در نتایج هست
   const keys = matchPages('آزمون').map((r) => r.page.key);
   assert.ok(keys.includes('exams'), keys.join(','));
-  // «ارزشیابی» هم دفتر نمرات و هم امتحانات را می‌آورد
+  // «ارزشیابی» هم ثبت ارزشیابی و هم امتحانات را می‌آورد
   assert.ok(matchPages('ارزشیابی').map((r) => r.page.key).includes('exams'));
 });
 
 test('جست‌وجو: مترادف‌های بخش‌های اصلی درست تطبیق می‌شوند', () => {
   const cases: [string, string][] = [
     ['غیاب', 'attendance'], ['حضور', 'attendance'],
-    ['نمره', 'gradebook'], ['دفتر نمرات', 'gradebook'], ['توصیفی', 'gradebook'],
+    ['نمره', 'gradebook'], ['ثبت ارزشیابی', 'gradebook'], ['توصیفی', 'gradebook'],
     ['تکلیف', 'homework'],
     ['طرح درس', 'lessonplans'],
     ['کتابخانه', 'library'],
@@ -1461,15 +1462,17 @@ test('پیوندهای رسمی معلمانه‌ها در «مرجع واحد»
   assert.ok(!/instagram\.com\/farayand\?/.test(aboutSrc), 'نشانی قدیمی دارای پارامتر در درباره ما مانده است');
 });
 
-test('درباره ما: پدیدآورنده، مدارک تحصیلی و راه‌های ارتباطی کامل نمایش داده می‌شود', () => {
+test('درباره ما: امکانات برنامه، توسعه‌دهنده و راه‌های ارتباطی کامل نمایش داده می‌شود', () => {
   const src = readFileSync('screens/teacher/About.tsx', 'utf8');
   assert.ok(src.includes('title="درباره ما"'), 'عنوان صفحه «درباره ما» نیست');
-  assert.ok(src.includes('حمید عزیزی'), 'نام پدیدآورنده نیست');
-  assert.ok(src.includes('طراح و توسعه‌دهندهٔ فرایند ارزشیابی'), 'عنوان شغلی نیست');
-  assert.ok(src.includes('کارشناس علوم تربیتی دانشگاه فرهنگیان و کارشناس ارشد مدیریت آموزشی'), 'مدارک تحصیلی نیست');
-  assert.ok(src.includes('با احترام، برای معلمان پرتلاش ایران'), 'متن تقدیم نیست');
+  assert.ok(src.includes('APP_DESIGNER'), 'نام توسعه‌دهنده از مرجع واحد برند خوانده نمی‌شود');
+  assert.ok(src.includes('طراح و توسعه‌دهندهٔ ${APP_NAME}'), 'عنوان شغلی نیست');
+  assert.ok(src.includes('FEATURES') && src.includes('امکانات برنامه'), 'بخش امکانات برنامه نیست');
+  assert.ok(src.includes('ارزشیابی توصیفی') && src.includes('سوابق و کارنامه'), 'امکانات کلیدی معرفی نشده‌اند');
+  assert.ok(src.includes('توسعه‌دهنده'), 'بخش توسعه‌دهنده نیست');
   assert.ok(src.includes('راه‌های ارتباطی'), 'بخش راه‌های ارتباطی نیست');
-  assert.ok(src.includes("require('../../assets/avatar.png')"), 'عکس طراح و سازنده نیست');
+  assert.ok(src.includes("require('../../assets/avatar.png')"), 'عکس توسعه‌دهنده نیست');
+  assert.ok(src.includes("require('../../assets/icon-256.png')"), 'نشان برنامه نیست');
   assert.ok(src.includes('CONTACT_LINKS') && src.includes('CONTACT_EMAIL') && src.includes('CIVILICA_URL'), 'مخاطبین از مرجع واحد خوانده نمی‌شوند');
   const more = readFileSync('screens/teacher/MoreTeacher.tsx', 'utf8');
   assert.ok(more.includes('درباره ما'), 'برچسب منوی بیشتر به‌روز نشده');
@@ -3089,7 +3092,7 @@ test('فرمان‌های اجرایی: بلوک farayand-action خوانده و
   assert.ok(!noBody.ok, 'فرمان بدون متن نباید پذیرفته شود');
 });
 
-test('فرمان نمره: رقم فارسی، اعتبارسنجی، تغییر/ثبت واقعی در دفتر نمرات', () => {
+test('فرمان نمره: رقم فارسی، اعتبارسنجی، تغییر/ثبت واقعی در ثبت ارزشیابی', () => {
   const data: any = {
     classes: [{ id: 'c1', name: '۷ الف', grade: 'هفتم', students: [{ id: 's1', name: 'علی رضایی' }] }],
     grades: [{ id: 'g1', studentId: 's1', classId: 'c1', subject: 'تاریخ', kind: 'numeric', value: '15', dateKey: '1405-07-01' }],
@@ -3223,7 +3226,7 @@ test('خانهٔ معلم: داشبورد روزانه، ابزارهای پرت
 });
 
 test('کارت‌های شروع سریع: در موبایل عنوان/شرح تمام‌عرض‌اند و در نمایشگر عریض دو ستونه می‌مانند', () => {
-  const actions = ['حضور و غیاب', 'برنامهٔ امروز', 'دستیار هوشمند', 'کلاس‌های من', 'تکالیف', 'دفتر نمرات', 'کتابخانه آموزشی', 'پیام به اولیا'];
+  const actions = ['حضور و غیاب', 'برنامهٔ امروز', 'دستیار هوشمند', 'کلاس‌های من', 'تکالیف', 'ثبت ارزشیابی', 'کتابخانه آموزشی', 'پیام به اولیا'];
   const narrow = quickActionRows(actions, 390);
   assert.equal(narrow.length, actions.length, 'در موبایل باریک هر میان‌بر باید فضای کامل ردیف را داشته باشد');
   assert.ok(narrow.every((row) => row.length === 1), 'عنوان نباید با آیکونِ کارت کناری فشرده شود');
@@ -5525,4 +5528,154 @@ test('کلاس: بازآزمون Playwright برای سناریوی حذف کل�
   for (const part of ['حذف کلاس', 'حذف کن', 'بازگرداندن', 'هنوز کلاسی نداری', 'صفر کلاس']) {
     assert.ok(e2e.includes(part), `بازآزمون بخش «${part}» را ندارد`);
   }
+});
+
+/* ------------------------------------------------------------------ */
+/* کار ۵۵ — سوابق ارزشیابی، کارنامهٔ ماهانه/سالانه و خروجی PDF/تصویر   */
+/* ------------------------------------------------------------------ */
+
+test('سوابق ارزشیابی: کارنامهٔ ماهانه و سالانه با چهار سطح مصوب ساخته می‌شود', () => {
+  const grades = [
+    { id: 'g1', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'descriptive' as const, value: 'قابل قبول', dateKey: '1405/09/10', note: 'نیاز به تمرین کسرها', year: '1405-1406' },
+    { id: 'g2', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'descriptive' as const, value: 'خوب', dateKey: '1405/09/24', note: 'پیشرفت خوب', year: '1405-1406' },
+    { id: 'g3', studentId: 's1', classId: 'c1', subject: 'فارسی', kind: 'descriptive' as const, value: 'خیلی خوب', dateKey: '1405/08/05', note: 'روان می‌خواند', year: '1405-1406' },
+    { id: 'g4', studentId: 's2', classId: 'c1', subject: 'ریاضی', kind: 'descriptive' as const, value: 'نیاز به تلاش بیشتر', dateKey: '1405/09/11', note: '', year: '1405-1406' },
+    { id: 'n1', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'numeric' as const, value: '18', dateKey: '1405/09/12', year: '1405-1406' },
+  ];
+  const student = { id: 's1', name: 'علی رضایی' };
+
+  // کلید ماه شمسی از هر دو شکل تاریخ
+  assert.equal(monthKeyOf('1405/09/24'), '1405-09');
+  assert.equal(monthKeyOf('۱۴۰۵/۰۹/۲۴'), '1405-09');
+  assert.ok(monthLabel('1405-09').includes('آذر'), 'نام ماه شمسی درست نیست');
+
+  // کارنامهٔ ماهانه: فقط همان ماه و بدون رکورد عددی
+  const monthly = buildStudentReport({ student, className: 'سوم الف', grade: 'سوم', grades, subjects: ['ریاضی', 'فارسی'], monthKey: '1405-09' });
+  assert.equal(monthly.totalRecords, 2, 'رکورد عددی یا ماه دیگر نباید در کارنامهٔ ماهانه بیاید');
+  const math = monthly.rows.find((r) => r.subject === 'ریاضی')!;
+  assert.equal(math.level, 'خوب', 'آخرین سطح ثبت‌شده باید سطح کارنامه باشد');
+  assert.equal(math.note, 'پیشرفت خوب');
+  assert.equal(math.trend, 1, 'روند صعودی از قابل قبول به خوب باید ۱ باشد');
+  assert.equal(monthly.rows.find((r) => r.subject === 'فارسی')!.level, null, 'درسی که این ماه ثبت نشده باید خالی بماند');
+  assert.equal(monthly.counts['خوب'], 1);
+
+  // کارنامهٔ سالانه: همهٔ ماه‌های همان سال
+  const yearly = buildStudentReport({ student, grades, subjects: ['ریاضی', 'فارسی'], year: '1405-1406' });
+  assert.equal(yearly.totalRecords, 3);
+  assert.equal(yearly.rows.find((r) => r.subject === 'فارسی')!.level, 'خیلی خوب');
+  assert.ok(yearly.averageWeight > 3, 'میانگین وزن کارنامهٔ سالانه درست نیست');
+  assert.ok(yearly.summary.length > 5, 'جمع‌بندی خودکار ساخته نشد');
+
+  // دانش‌آموز نیازمند تلاش بیشتر
+  const weak = buildStudentReport({ student: { id: 's2', name: 'رضا' }, grades, subjects: ['ریاضی'], year: '1405-1406' });
+  assert.deepEqual(weak.needsHelp, ['ریاضی'], 'درس نیازمند تلاش بیشتر شناسایی نشد');
+
+  // ماه‌های دارای داده
+  assert.deepEqual(monthsWithData(grades, { studentId: 's1' }), ['1405-09', '1405-08']);
+});
+
+test('سوابق ارزشیابی: نمای کلاسی و خروجی PDF و تصویر برای هر دانش‌آموز ساخته می‌شود', () => {
+  const grades = [
+    { id: 'g1', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'descriptive' as const, value: 'خیلی خوب', dateKey: '1405/09/10', note: 'تسلط کامل', year: '1405-1406' },
+    { id: 'g2', studentId: 's2', classId: 'c1', subject: 'ریاضی', kind: 'descriptive' as const, value: 'قابل قبول', dateKey: '1405/09/10', note: '', year: '1405-1406' },
+  ];
+  const cls = { id: 'c1', name: 'سوم الف', grade: 'سوم', students: [{ id: 's1', name: 'علی' }, { id: 's2', name: 'رضا' }] };
+  const roster = buildRosterReport({ cls, grades, year: '1405-1406' });
+  assert.equal(roster.rows.length, 2);
+  assert.equal(roster.rows[0].levels['ریاضی'], 'خیلی خوب');
+  assert.equal(roster.rows[1].averageWeight, 2);
+  assert.equal(roster.counts['خیلی خوب'], 1);
+
+  const meta = { title: 'کارنامهٔ ماهانه', rangeLabel: 'آذر ۱۴۰۵', schoolName: 'دبستان شهید رجایی', teacherName: 'حمید عزیزی', year: '1405-1406' };
+  const report = buildStudentReport({ student: { id: 's1', name: 'علی' }, className: 'سوم الف', grade: 'سوم', grades, subjects: ['ریاضی'], monthKey: '1405-09' });
+  const html = studentReportHtml(report, meta);
+  for (const part of ['<!doctype html>', 'dir="rtl"', 'کارنامهٔ ماهانه', 'مواد درسی', 'سطح عملکردی', 'توصیف عملکرد', 'پیشنهاد', 'علی', 'خیلی خوب', 'تسلط کامل', 'حمید عزیزی', 'دبستان شهید رجایی']) {
+    assert.ok(html.includes(part), `HTML کارنامه بخش «${part}» را ندارد`);
+  }
+  const svg = studentReportSvg(report, meta);
+  assert.ok(svg.startsWith('<svg') && svg.includes('</svg>'), 'SVG کارنامه ساخته نشد');
+  assert.ok(svg.includes('علی') && svg.includes('خیلی خوب'), 'متن کارنامه در تصویر نیست');
+  const rosterHtml = rosterReportHtml(roster, meta);
+  assert.ok(rosterHtml.includes('علی') && rosterHtml.includes('رضا') && rosterHtml.includes('قابل قبول'), 'کارنامهٔ گروهی ناقص است');
+
+  // نام فایل امن (بدون نویسهٔ ممنوع ویندوز)
+  const fileName = reportFileName(['کارنامهٔ ماهانه', 'علی/رضا', '1405-09'], 'pdf');
+  assert.ok(fileName.startsWith('farayand-') && fileName.endsWith('.pdf'), 'نام فایل خروجی درست نیست');
+  assert.ok(!/[\\/:*?"<>|]/.test(fileName), 'نام فایل نویسهٔ ممنوع دارد');
+});
+
+test('سوابق ارزشیابی: صفحه، خروجی PDF/تصویر و مسیرها در برنامه وصل‌اند', () => {
+  const screen = readFileSync('screens/teacher/GradeRecords.tsx', 'utf8');
+  for (const part of ['سوابق ارزشیابی', 'کارنامهٔ ماهانه', 'کارنامهٔ سالانه', 'exportReportCardPdf', 'exportReportCardImage', 'doRosterPdf', 'آرشیو کامل']) {
+    assert.ok(screen.includes(part), `صفحهٔ سوابق بخش «${part}» را ندارد`);
+  }
+  assert.ok(existsSync('lib/teacher/reportCardExport.ts') && existsSync('lib/teacher/reportCardExport.web.ts'), 'خروجی PDF/تصویر دو نسخه‌ای نیست');
+  const native = readFileSync('lib/teacher/reportCardExport.ts', 'utf8');
+  assert.ok(native.includes('Print.printToFileAsync'), 'PDF نیتیو با expo-print ساخته نمی‌شود');
+  const web = readFileSync('lib/teacher/reportCardExport.web.ts', 'utf8');
+  assert.ok(web.includes('win.print()'), 'PDF وب با پنجرهٔ چاپ ساخته نمی‌شود');
+  assert.ok(web.includes("canvas.toDataURL('image/png')"), 'تصویر وب از SVG ساخته نمی‌شود');
+
+  for (const file of ['App.tsx', 'lib/router.ts', 'lib/lazyScreens.tsx', 'lib/lazyScreens.web.tsx', 'components/Drawer.tsx', 'lib/searchIndex.ts']) {
+    const src = readFileSync(file, 'utf8');
+    assert.ok(src.includes('GradeRecords'), `${file}: صفحهٔ سوابق ارزشیابی وصل نشده است`);
+  }
+});
+
+test('سال تحصیلی: ثبت اطلاعات مدرسه، مدیر و معلم + دکمهٔ سریع ثبت ارزشیابی در همهٔ صفحه‌ها', () => {
+  const year = readFileSync('screens/teacher/SchoolYear.tsx', 'utf8');
+  for (const part of ['مدیریت سال تحصیلی', 'نام مدرسه', 'نام مدیر مدرسه', 'نام و نام خانوادگی معلم', 'academicYear', 'principalName']) {
+    assert.ok(year.includes(part), `صفحهٔ سال تحصیلی بخش «${part}» را ندارد`);
+  }
+  for (const file of ['App.tsx', 'lib/router.ts', 'lib/lazyScreens.tsx', 'lib/lazyScreens.web.tsx', 'components/Drawer.tsx']) {
+    assert.ok(readFileSync(file, 'utf8').includes('SchoolYear'), `${file}: صفحهٔ سال تحصیلی وصل نشده است`);
+  }
+  // دکمهٔ سریع «+» در App (بیرون از switch صفحه‌ها → در همهٔ صفحه‌ها دیده می‌شود)
+  const app = readFileSync('App.tsx', 'utf8');
+  assert.ok(app.includes('<FAB') && app.includes('label="ثبت ارزشیابی"'), 'دکمهٔ سریع ثبت ارزشیابی در ریشهٔ برنامه نیست');
+  assert.ok(app.includes("navigate('GradeBook')"), 'دکمهٔ سریع به صفحهٔ ثبت ارزشیابی نمی‌رود');
+  // FAB در سمت چپ (الگوی موجود پروژه)
+  const controls = readFileSync('components/kit/controls.tsx', 'utf8');
+  assert.ok(/left:\s*fabLeft/.test(controls), 'دکمهٔ شناور باید سمت چپ باشد');
+});
+
+test('هدر: همبرگری فقط در خانه سمت راست است و در بقیهٔ صفحه‌ها به جای قبلی برمی‌گردد', () => {
+  const header = readFileSync('components/Header.tsx', 'utf8');
+  assert.ok(!header.includes('help-circle-outline'), 'آیکون علامت سؤال باید حذف شده باشد');
+  // در حالت خانه: منو فرزند اول Row است (Row با row-reverse → راست‌ترین)
+  const homeBlock = header.slice(header.indexOf('{showMenuRight ? ('), header.indexOf('/* بقیهٔ صفحه‌ها'));
+  assert.ok(homeBlock.includes('{menuButton}'), 'دکمهٔ منو در چیدمان خانه نیست');
+  assert.ok(homeBlock.indexOf('{menuButton}') < homeBlock.indexOf('{titleBlock}'), 'در خانه منو باید پیش از عنوان (راست‌تر) باشد');
+  // در بقیهٔ صفحه‌ها: بازگشت راست‌ترین و منو در سمت چپ (آخرین فرزند)
+  const otherBlock = header.slice(header.indexOf('/* بقیهٔ صفحه‌ها'));
+  assert.ok(otherBlock.indexOf('{backButton}') < otherBlock.indexOf('{menuButton}'), 'در سایر صفحه‌ها منو باید سمت چپ باشد');
+  assert.ok(otherBlock.lastIndexOf('{menuButton}') > otherBlock.indexOf('{searchButton}'), 'منو در جای قبلی خود (انتهای سمت چپ) نیست');
+  // فقط خانه menuRight را می‌فرستد
+  const home = readFileSync('screens/teacher/TeacherHome.tsx', 'utf8');
+  assert.ok(home.includes('menuRight'), 'صفحهٔ خانه باید menuRight بفرستد');
+  const screensDir = readdirSync('screens', { recursive: true }).filter((f: any) => String(f).endsWith('.tsx'));
+  for (const f of screensDir) {
+    const src = readFileSync(`screens/${f}`, 'utf8');
+    if (src.includes('menuRight') && !String(f).includes('TeacherHome')) {
+      assert.fail(`صفحهٔ ${f} نباید menuRight بفرستد`);
+    }
+  }
+});
+
+test('عنوان «ثبت ارزشیابی» در همه‌جا جای «دفتر نمرات» را گرفته است', () => {
+  const files = ['App.tsx',
+    ...readdirSync('screens', { recursive: true }).filter((f: any) => String(f).endsWith('.tsx')).map((f: any) => `screens/${f}`),
+    ...readdirSync('components', { recursive: true }).filter((f: any) => String(f).endsWith('.tsx')).map((f: any) => `components/${f}`),
+    ...readdirSync('lib', { recursive: true }).filter((f: any) => /\.tsx?$/.test(String(f))).map((f: any) => `lib/${f}`),
+  ];
+  const offenders: string[] = [];
+  for (const f of files) {
+    const src = readFileSync(f, 'utf8');
+    if (src.includes('دفتر نمرات')) offenders.push(f);
+  }
+  assert.deepEqual(offenders, [], `عنوان قدیمی «دفتر نمرات» مانده است: ${offenders.join(', ')}`);
+  const gradeBook = readFileSync('screens/teacher/GradeBook.tsx', 'utf8');
+  assert.ok(gradeBook.includes('title="ثبت ارزشیابی"'), 'عنوان صفحهٔ ثبت ارزشیابی به‌روز نشده');
+  const drawer = readFileSync('components/Drawer.tsx', 'utf8');
+  assert.ok(drawer.includes("label: 'ثبت ارزشیابی'"), 'برچسب منو به‌روز نشده');
 });

@@ -8,6 +8,17 @@ import { useNav } from '../lib/nav';
 import { useTourTarget } from './tour/registry';
 import { R, primaryGradient } from '../lib/theme';
 
+/**
+ * سربرگ همهٔ صفحه‌ها.
+ *
+ * چیدمان بر پایهٔ RTL است: در `Row` (که `row-reverse` دارد) فرزند اول در **راست** می‌نشیند.
+ *  • صفحهٔ خانه (`menuRight`) : [همبرگری در لبهٔ راست] — عنوان (روز بخیر) — [اعلان‌ها/جست‌وجو در چپ]
+ *  • بقیهٔ صفحه‌ها          : [بازگشت در راست] — عنوان — [منو/اعلان‌ها/جست‌وجو در چپ]
+ * یعنی دکمهٔ همبرگری فقط در خانه سمت راست است و در سایر صفحه‌ها به جای قبلی خود (سمت چپ) برمی‌گردد.
+ *
+ * دکمهٔ علامت سؤال (راهنما) کامل حذف شده است؛ props `help`/`helpLabel` فقط برای سازگاری
+ * با فراخوانی‌های موجود نگه داشته شده‌اند و هیچ دکمه‌ای رندر نمی‌کنند.
+ */
 export function Header({ title, subtitle, onBack, right, hideSearch, menuRight }: {
   title: string;
   subtitle?: string;
@@ -17,7 +28,7 @@ export function Header({ title, subtitle, onBack, right, hideSearch, menuRight }
   help?: string;
   hideSearch?: boolean;
   helpLabel?: string;
-  /** چیدمان خانه: همبرگری کامل سمت راست، عنوان بین منو و اعلان‌ها */
+  /** فقط صفحهٔ خانه: همبرگری در لبهٔ راست و عنوان بین منو و اعلان‌ها */
   menuRight?: boolean;
 }) {
   const theme = useTheme();
@@ -67,8 +78,7 @@ export function Header({ title, subtitle, onBack, right, hideSearch, menuRight }
     </Pressable>
   ) : null;
 
-  // چیدمان خانه: [اعلان‌ها] — عنوان (روز بخیر) — [همبرگری در لبهٔ راست]
-  const showMenuRight = menuRight && !onBack;
+  const showMenuRight = !!menuRight && !onBack;
   const titleBlock = (
     <View style={{ flex: 1, minWidth: 0, alignItems: showMenuRight ? 'center' : 'flex-start' }}>
       <T size={compact ? 18 : 22} weight="800" color="#fff" numberOfLines={1} accessibilityRole="header" {...({ "aria-level": 1 } as any)} style={{ lineHeight: compact ? 28 : 34 }}>{title}</T>
@@ -91,9 +101,9 @@ export function Header({ title, subtitle, onBack, right, hideSearch, menuRight }
 
       <View style={{ width: '100%', maxWidth: 820, alignSelf: 'center' }}>
       {showMenuRight ? (
+        /* خانه: فرزند اول این Row (row-reverse) = راست‌ترین → همبرگری در لبهٔ راست،
+           بعد عنوان (روز بخیر)، بعد اعلان‌ها/جست‌وجو در سمت چپ. */
         <Row style={{ justifyContent: 'space-between' }} gap={compact ? 6 : 10}>
-          {/* این Row با row-reverse می‌چیند: فرزند اول = راست‌ترین.
-              پس منو در لبهٔ راست، بعد عنوان (روز بخیر)، بعد اعلان‌ها در چپ. */}
           {menuButton}
           {titleBlock}
           <Row gap={compact ? 6 : 10}>
@@ -102,6 +112,7 @@ export function Header({ title, subtitle, onBack, right, hideSearch, menuRight }
           </Row>
         </Row>
       ) : (
+        /* بقیهٔ صفحه‌ها: بازگشت در راست، عنوان وسط، منو (همبرگری) در جای قبلی خود در چپ. */
         <Row style={{ justifyContent: 'space-between' }}>
           <Row gap={12} style={{ flex: 1 }}>
             {backButton}
@@ -109,9 +120,9 @@ export function Header({ title, subtitle, onBack, right, hideSearch, menuRight }
           </Row>
 
           <Row gap={compact ? 6 : 10}>
-            {menuButton}
             {right}
             {searchButton}
+            {menuButton}
           </Row>
         </Row>
       )}

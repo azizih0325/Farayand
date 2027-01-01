@@ -193,7 +193,7 @@ function EvalTab({ theme, data, update }: any) {
         visible={!!evalDelete.pending}
         title="حذف ارزیابی"
         name={evalDelete.pending ? `${evalDelete.pending.subject} — ${levelLabel(evalDelete.pending.level)}` : undefined}
-        note="این ارزیابی از دفتر نمرات حذف می‌شود؛ تا ۵ ثانیه فرصت بازگرداندن داری."
+        note="این ارزیابی از سوابق ارزشیابی حذف می‌شود؛ تا ۵ ثانیه فرصت بازگرداندن داری."
         onCancel={evalDelete.cancel}
         onConfirm={evalDelete.confirm}
       />

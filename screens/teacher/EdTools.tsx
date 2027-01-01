@@ -25,7 +25,7 @@ export function EdTools({ navigate, goTab }: { navigate: (n: string, p?: any) =>
   const tools = useMemo(() => [
     { icon: 'school-outline', title: 'طرح درس و سناریوی تدریس', subtitle: 'روزانه، هفتگی، سالانه؛ ساختار کامل اهداف، فعالیت معلم/دانش‌آموز و ارزشیابی', badge: `${toFa((data.lessonPlans || []).length)} طرح`, go: () => navigate('LessonPlans') },
     { icon: 'help-circle-outline', title: 'آزمون‌ساز و بانک سؤال', subtitle: '۷ نوع سؤال، سطح دشواری و بارم؛ تصحیح خودکار عینی و تأیید معلم برای تشریحی', badge: `${toFa((data.questions || []).length)} سؤال`, go: () => navigate('ExamBuilder') },
-    { icon: 'document-text-outline', title: 'دفتر نمرات و ارزشیابی', subtitle: 'ارزشیابی توصیفی مقطع ابتدایی، با روند پیشرفت', badge: `${toFa((data.grades || []).length)} نمره`, go: () => navigate('GradeBook') },
+    { icon: 'document-text-outline', title: 'ثبت ارزشیابی', subtitle: 'ارزشیابی توصیفی مقطع ابتدایی، با روند پیشرفت', badge: `${toFa((data.grades || []).length)} نمره`, go: () => navigate('GradeBook') },
     { icon: 'book-outline', title: 'تکالیف و تحویل', subtitle: 'تعیین تکلیف با مهلت شمسی و پیگیری تحویل تک‌تک دانش‌آموزان', badge: `${toFa((data.homework || []).length)} تکلیف`, go: () => navigate('Homework') },
     { icon: 'checkmark-done-outline', title: 'حضور و غیاب', subtitle: 'حاضر، غایب، تأخیر، غیبت موجه و غیرموجه؛ ثبت گروهی و صوتی', badge: '', go: () => navigate('Attendance') },
     { icon: 'calendar-outline', title: 'برنامه هفتگی', subtitle: 'جدول روزها و زنگ‌ها؛ تعیین مدرسه، کلاس و درس؛ امکان تقسیم هر زنگ به دو بخش ۴۵ دقیقه‌ای', badge: '', go: () => navigate('TeacherSchedule') },

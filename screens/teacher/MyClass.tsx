@@ -38,7 +38,7 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
 
   const tools = [
     { icon: 'checkmark-done-outline', label: 'حضور و غیاب سریع', screen: 'Attendance' },
-    { icon: 'document-text-outline', label: 'دفتر نمرات', screen: 'GradeBook' },
+    { icon: 'document-text-outline', label: 'ثبت ارزشیابی', screen: 'GradeBook' },
     { icon: 'book-outline', label: 'تکالیف و تحویل', screen: 'Homework' },
     { icon: 'calendar-outline', label: 'برنامه هفتگی', screen: 'TeacherSchedule' },
     { icon: 'document-text-outline', label: 'طرح درس‌ها', screen: 'LessonPlans' },
@@ -116,7 +116,7 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
                     );
                   })}
                   <Row gap={8} style={{ marginTop: 12, flexWrap: 'wrap' }}>
-                    <Pressable onPress={() => navigate('GradeBook')} style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 }}><T size={12} weight="800" color="#fff">دفتر نمرات</T></Pressable>
+                    <Pressable onPress={() => navigate('GradeBook')} style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 }}><T size={12} weight="800" color="#fff">ثبت ارزشیابی</T></Pressable>
                     <Pressable onPress={() => navigate('Homework')} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 }}><T size={12} weight="800" color={theme.primary}>تکالیف</T></Pressable>
                     <Pressable onPress={() => navigate('Attendance')} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 }}><T size={12} weight="800" color={theme.primary}>حضور و غیاب</T></Pressable>
                   </Row>

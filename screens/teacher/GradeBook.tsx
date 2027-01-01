@@ -3,7 +3,7 @@
  * طراحی و توسعه: حمید عزیزی
  * © ۱۴۰۵ — کلیه حقوق محفوظ است.
  *
- * صفحهٔ «ارزشیابی» — دفتر ارزشیابی توصیفی مقطع ابتدایی
+ * صفحهٔ «ثبت ارزشیابی» — ارزشیابی توصیفی مقطع ابتدایی
  * ------------------------------------------------------------------
  * ساختار کار از الگوی رسمی «ارزشیابی توصیفی» (آیین‌نامه و سامانهٔ سیدا) گرفته شده:
  *   ۱) انتخاب کلاس و پایه
@@ -142,7 +142,7 @@ export function GradeBook({ onBack }: { onBack: () => void }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header onBack={onBack} title="ارزشیابی" subtitle="دفتر ارزشیابی توصیفی — مقطع ابتدایی" />
+      <Header onBack={onBack} title="ثبت ارزشیابی" subtitle="ارزشیابی توصیفی مقطع ابتدایی — چهار سطح مصوب" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 110, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         {classes.length === 0 ? (
           <EmptyState icon="ribbon-outline" title="کلاسی ثبت نشده" subtitle="اول از «کلاس‌های من» یک کلاس و دانش‌آموزانش را اضافه کن" />
@@ -245,7 +245,7 @@ export function GradeBook({ onBack }: { onBack: () => void }) {
       </ScrollView>
 
       {/* شیت ثبت/ویرایش ارزشیابی + توصیف عملکرد */}
-      <Sheet visible={!!editStudentId} onClose={() => setEditStudentId(null)} title={editStudent ? `ارزشیابی ${editStudent.name}` : 'ثبت ارزشیابی'}
+      <Sheet visible={!!editStudentId} onClose={() => setEditStudentId(null)} title={editStudent ? `ثبت ارزشیابی ${editStudent.name}` : 'ثبت ارزشیابی'}
         footer={<Button label={`ثبت برای امروز (${shortDateLabel(today)})`} icon="save-outline" onPress={() => { if (editStudentId) { saveGrade(editStudentId, value, note); setEditStudentId(null); } }} />}>
         <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>{`درس: ${subject} • ${cls?.grade ? `پایهٔ ${cls.grade}` : ''}`}</T>
         <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
