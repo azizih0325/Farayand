@@ -7,6 +7,7 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { T } from './typography';
 import { useTheme } from './hooks';
@@ -25,8 +26,19 @@ export function useUndo() {
   return useContext(Ctx);
 }
 
+/** ناحیهٔ ایمن پایین صفحه؛ اگر Provider بیرون از SafeAreaProvider بود، صفر */
+function useSafeBottom(): number {
+  try {
+    const insets = useSafeAreaInsets();
+    return insets?.bottom || 0;
+  } catch {
+    return 0;
+  }
+}
+
 export function SnackbarProvider({ children }: { children: React.ReactNode }) {
   const theme = useTheme();
+  const safeBottom = useSafeBottom();
   const [snack, setSnack] = useState<Snack | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nextId = useRef(1);
@@ -77,7 +89,9 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
             position: 'absolute',
             left: 14,
             right: 14,
-            bottom: 88,
+            // پایین‌ترین نقطه با احتساب ناحیهٔ ایمن — نوار پیام روی دکمه‌ها و
+            // محتوای پایین صفحه نمی‌افتد (پیش‌تر روی دکمهٔ شناور می‌نشست).
+            bottom: safeBottom + 84,
             opacity: anim,
             transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
             zIndex: 9999,

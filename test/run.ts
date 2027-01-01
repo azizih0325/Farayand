@@ -9,6 +9,9 @@ import { toJalali, toGregorian, toEn, jalaliKey, todayKeyJ } from '../lib/persia
 import { monthKeyOf, monthLabel, monthsWithData, reportMonthsForYear, filterGrades, sortNewestFirst, termOfMonth, inTerm, TERMS, buildStudentReport, buildRosterReport, studentReportHtml, studentReportSvg, rosterReportHtml, reportFileName } from '../lib/teacher/gradeRecords';
 import { alarmDate, upcomingAlarms } from '../lib/alarmMath';
 import { filterYear, inYear } from '../lib/yearFilter';
+import { normalizeAcademicYear, academicYearOfDateKey, yearPurgeCounts, totalPurged, purgeAcademicYear, yearsInUse } from '../lib/model/schoolYears';
+import { systemPromptFor, AI_SYSTEM_PROMPT } from '../lib/teacher/aiRemote';
+import { generateTeacherAI } from '../lib/teacher/aiLocal';
 import { parseHash, toHash, TAB_COUNT } from '../lib/router';
 import { heightFromKeyboardEvent } from '../lib/keyboardMath';
 import { matchPages, matchFields, normalizeFa, PAGES } from '../lib/searchIndex';
@@ -20,7 +23,7 @@ import { mergeImportedStudents, mergeSummary, identityKeys } from '../lib/domain
 import { isSpreadsheetFile } from '../lib/fileTypes';
 import { clearedSampleData } from '../lib/domain/sampleData';
 import { seed } from '../lib/model/seed';
-import { checksum, inspectBackup, stampBackup, dayKey } from '../lib/autoBackup';
+import { checksum, inspectBackup, stampBackup } from '../lib/security/backupStamp';
 import { toDateKeyDigits, normalizeDateKey, prettyDateKey, clampJalaliYear, jalaliYearOptions, JALALI_YEAR_MIN, JALALI_YEAR_MAX } from '../lib/domain/dateKey';
 import { rangeFor, dateKeysBetween, summarizeAttendance, buildAttendanceReportText, rangeLabel, weekIndex, addDaysToKey } from '../lib/domain/attendanceReport';
 import { classDay, setStatus, markAll, countStatuses, presencePercent, schoolDaySummary } from '../lib/domain/attendance';
@@ -967,10 +970,18 @@ test('پشتیبان: مهر نسخه/زمان و تشخیص دستکاری', ()
   assert.equal(inspectBackup(broken).tampered, true);
 });
 
-test('پشتیبان: کلید روز و چک‌سام پایدار است', () => {
-  assert.match(dayKey(new Date(2026, 11, 9)), /^2026-12-09$/);
+test('پشتیبان: چک‌سام پایدار است (پشتیبان خودکار کامل حذف شد)', () => {
   assert.equal(checksum('abc'), checksum('abc'));
   assert.notEqual(checksum('abc'), checksum('abd'));
+  // به‌دستور کاربر: ساخت نسخهٔ خودکار و بازیابی خودکار با کدشان حذف شدند
+  assert.ok(!existsSync('lib/autoBackup.ts'), 'ماژول پشتیبان خودکار باید حذف شده باشد');
+  const provider = readFileSync('lib/store/provider.tsx', 'utf8');
+  assert.ok(!provider.includes('runAutoBackup') && !provider.includes('autoBackup'), 'پشتیبان خودکار پس‌زمینه باید برداشته شده باشد');
+  const settings = readFileSync('screens/Settings.tsx', 'utf8');
+  for (const gone of ['ساخت نسخهٔ خودکار', 'بازیابی خودکار', 'runAutoBackup', 'readAutoBackup', 'getAutoMeta', 'autoMeta', 'autoBackup']) {
+    assert.ok(!settings.includes(gone), `تنظیمات هنوز «${gone}» را دارد`);
+  }
+  assert.ok(settings.includes('ذخیرهٔ پشتیبان') && settings.includes('بازیابی از فایل'), 'پشتیبان دستی و بازیابی از فایل باید بمانند');
 });
 
 // ── جست‌وجوی سراسری: بخش‌ها ───────────────────────────────────────────────
@@ -5497,7 +5508,10 @@ test('طراحی: مقیاس گوشه‌ها، تایپوگرافی و رنگ‌
     'App.tsx'];
   const offScale: string[] = [];
   for (const file of files) {
-    const src = readFileSync(file, 'utf8');
+    // کامنت‌ها نادیده گرفته می‌شوند؛ توضیح فارسی نباید تست را بشکند
+    const src = readFileSync(file, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
     for (const m of src.matchAll(/borderRadius:\s*(\d{1,3})(?![\d.])/g)) {
       const n = Number(m[1]);
       if (n > 9 && n < 30 && ![10, 14, 18, 22, 28].includes(n)) offScale.push(`${file}:${n}`);
@@ -5686,10 +5700,15 @@ test('سوابق ارزشیابی: نمای کلاسی و خروجی PDF و تص
   assert.ok(!/[\\/:*?"<>|]/.test(fileName), 'نام فایل نویسهٔ ممنوع دارد');
 });
 
-test('سوابق ارزشیابی: صفحه، خروجی PDF/تصویر و مسیرها در برنامه وصل‌اند', () => {
-  const screen = readFileSync('screens/teacher/GradeRecords.tsx', 'utf8');
-  for (const part of ['سوابق ارزشیابی', 'کارنامهٔ ماهانه', 'کارنامهٔ سالانه', 'exportReportCardPdf', 'exportReportCardImage', 'doRosterPdf', 'آرشیو کامل']) {
-    assert.ok(screen.includes(part), `صفحهٔ سوابق بخش «${part}» را ندارد`);
+test('گزارش‌ها و کارنامه: صفحهٔ یکپارچهٔ ادغام‌شده (کارنامه + سوابق + تحلیل) و مسیرها سالم‌اند', () => {
+  // به‌دستور کاربر: «سوابق ارزشیابی و کارنامه» از منو حذف و کامل در «گزارش‌ها» ادغام شد
+  assert.ok(!existsSync('screens/teacher/GradeRecords.tsx'), 'صفحهٔ جداگانهٔ سوابق باید حذف شده باشد');
+  const screen = readFileSync('screens/teacher/Reports.tsx', 'utf8');
+  for (const part of [
+    'گزارش‌ها و کارنامه', 'کارنامهٔ ماهانه', 'کارنامهٔ سالانه', 'exportReportCardPdf', 'exportReportCardImage',
+    'doRosterPdf', 'آرشیو کامل ارزشیابی‌ها', 'تحلیل عملکرد', 'سوابق ارزشیابی',
+  ]) {
+    assert.ok(screen.includes(part), `صفحهٔ گزارش‌ها بخش «${part}» را ندارد`);
   }
   // ۹ ماه قابل انتخاب از مهر تا خرداد، و انتخاب نوبت اول/دوم
   assert.ok(screen.includes('reportMonthsForYear'), 'ماه‌های کارنامه از منطق مشترک ساخته نمی‌شوند');
@@ -5711,9 +5730,11 @@ test('سوابق ارزشیابی: صفحه، خروجی PDF/تصویر و مس�
   assert.ok(web.includes('win.print()'), 'PDF وب با پنجرهٔ چاپ ساخته نمی‌شود');
   assert.ok(web.includes("canvas.toDataURL('image/png')"), 'تصویر وب از SVG ساخته نمی‌شود');
 
+  // مقصد «Reports» در همهٔ لایه‌ها وصل است و نام صفحهٔ حذف‌شده هیچ‌جا نمانده
   for (const file of ['App.tsx', 'lib/router.ts', 'lib/lazyScreens.tsx', 'lib/lazyScreens.web.tsx', 'lib/searchIndex.ts']) {
     const src = readFileSync(file, 'utf8');
-    assert.ok(src.includes('GradeRecords'), `${file}: صفحهٔ سوابق ارزشیابی وصل نشده است`);
+    assert.ok(src.includes('Reports'), `${file}: صفحهٔ گزارش‌ها وصل نشده است`);
+    assert.ok(!src.includes('GradeRecords'), `${file}: ارجاع به صفحهٔ حذف‌شدهٔ سوابق مانده است`);
   }
 });
 
@@ -5786,8 +5807,8 @@ test('منوی همبرگری: همهٔ گزینه‌های صفحهٔ «بیش�
   // ۱) هر ده مقصد صفحهٔ بیشتر (که حذف شد) اکنون در منوی همبرگری هست
   const labels = [...drawer.matchAll(/label: '([^']+)'/g)].map((m) => m[1]);
   const expected = [
-    'پروفایل معلم', 'سوابق ارزشیابی و کارنامه', 'مدیریت سال تحصیلی', 'برنامه هفتگی',
-    'برنامه‌ریز شخصی', 'تقویم آموزشی', 'گزارش‌ها',
+    'پروفایل معلم', 'مدیریت سال تحصیلی', 'برنامه هفتگی',
+    'برنامه‌ریز شخصی', 'تقویم آموزشی', 'گزارش‌ها و کارنامه',
     'تنظیمات و پشتیبانی', 'درباره ما',
   ];
   assert.deepEqual(labels, expected, 'فهرست/ترتیب گزینه‌های منوی همبرگری درست نیست');
@@ -5799,7 +5820,7 @@ test('منوی همبرگری: همهٔ گزینه‌های صفحهٔ «بیش�
   assert.ok(!/action:\s*\{\s*kind:\s*'tab'/.test(drawer), 'مقصدهای نوار پایین نباید در منو تکرار شوند');
 
   // ۳) مقصدها همان صفحه‌های واقعی‌اند
-  for (const screen of ['Profile', 'GradeRecords', 'SchoolYear', 'TeacherSchedule', 'Planner', 'Calendar', 'Reports', 'Settings']) {
+  for (const screen of ['Profile', 'SchoolYear', 'TeacherSchedule', 'Planner', 'Calendar', 'Reports', 'Settings']) {
     assert.ok(screens.includes(screen), `مقصد صفحهٔ ${screen} در منو نیست`);
   }
   assert.ok(drawer.includes("{ label: 'درباره ما', icon: 'information-circle-outline', action: { kind: 'about' } }"), 'درباره ما باید کارت درباره ما را باز کند');
@@ -5895,4 +5916,193 @@ test('تب ابزارهای آموزشی: هفت ابزار خواسته‌شد�
   for (const screen of ['GradeBook', 'Homework', 'Attendance', 'TeacherSchedule']) {
     assert.ok(readFileSync('lib/router.ts', 'utf8').includes(screen) || readFileSync('lib/searchIndex.ts', 'utf8').includes(screen), `مسیر ${screen} نباید حذف شود`);
   }
+});
+
+/* ------------------------------------------------------------------ */
+/* سال تحصیلی دستی + حذف سال با هشدار                                  */
+/* ------------------------------------------------------------------ */
+
+test('سال تحصیلی دستی: نرمال‌سازی ورودی، رد ورودی نامعتبر و ساخت سال', () => {
+  assert.deepEqual(normalizeAcademicYear('1405-1406'), { ok: true, value: '1405-1406' });
+  assert.deepEqual(normalizeAcademicYear('۱۴۰۵–۱۴۰۶'), { ok: true, value: '1405-1406' }, 'ارقام فارسی و خط تیرهٔ بلند');
+  assert.deepEqual(normalizeAcademicYear('1405/1406'), { ok: true, value: '1405-1406' });
+  assert.deepEqual(normalizeAcademicYear('1405'), { ok: true, value: '1405-1406' }, 'فقط سال آغاز');
+  assert.equal(normalizeAcademicYear('').ok, false);
+  assert.equal((normalizeAcademicYear('abc') as any).reason, 'format');
+  assert.equal((normalizeAcademicYear('1405-1408') as any).reason, 'sequence');
+  assert.equal((normalizeAcademicYear('900-901') as any).reason, 'range');
+  // سال تحصیلی از کلید تاریخ: مهر تا اسفند → سال اول، فروردین تا شهریور → سال دوم
+  assert.equal(academicYearOfDateKey('1405/09/12'), '1405-1406');
+  assert.equal(academicYearOfDateKey('1406/02/05'), '1405-1406');
+  assert.equal(academicYearOfDateKey('۱۴۰۵-۰۷-۰۱'), '1405-1406');
+});
+
+test('سال تحصیلی دستی: صفحه کادر تایپ و دکمهٔ افزودن دارد (نه فقط فهرست خودکار)', () => {
+  const src = readFileSync('screens/teacher/SchoolYear.tsx', 'utf8');
+  for (const part of ['تعریف سال تحصیلی جدید', 'افزودن سال تحصیلی', 'normalizeAcademicYear', 'setYearInput', 'سال‌های ثبت‌شده']) {
+    assert.ok(src.includes(part), `صفحهٔ سال تحصیلی بخش «${part}» را ندارد`);
+  }
+  assert.ok(!src.includes('SelectRow options={yearOptions'), 'فهرست انتخاب خودکار سال باید برداشته شده باشد');
+  assert.ok(src.includes('doDeleteYear') && src.includes('setDeleteTarget'), 'دکمه/پاپ‌شیت حذف سال در صفحه نیست');
+});
+
+test('حذف سال تحصیلی: هشدار می‌دهد و در صورت تأیید همهٔ اطلاعات همان سال پاک می‌شود', () => {
+  const base = seed();
+  const year = base.academicYear;
+  const other = '1400-1401';
+  const data: any = {
+    ...base,
+    // دادهٔ نمونهٔ آزمون/جلسه دست‌نخورده بماند تا شمارش دقیق قابل سنجش باشد
+    exams: [],
+    meetings: [],
+    academicYears: [other, year],
+    classes: [{ id: 'c1', name: 'ششم الف', grade: 'ششم', students: [{ id: 's1', name: 'علی' }, { id: 's2', name: 'رضا' }] }],
+    grades: [
+      { id: 'g1', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'descriptive', value: 'خوب', dateKey: '1405/09/10', year },
+      { id: 'g2', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'descriptive', value: 'خوب', dateKey: '1401/09/10', year: other },
+      // رکورد بدون year (دادهٔ قدیمی) به سال فعال نسبت داده می‌شود
+      { id: 'g3', studentId: 's2', classId: 'c1', subject: 'علوم', kind: 'descriptive', value: 'خیلی خوب', dateKey: '1405/10/02' },
+    ],
+    homework: [
+      { id: 'h1', classId: 'c1', subject: 'ریاضی', title: 'تمرین', dueDate: '1405/09/20', year },
+      { id: 'h2', classId: 'c1', subject: 'ریاضی', title: 'تمرین', dueDate: '1401/09/20', year: other },
+    ],
+    attendance: {
+      '1405/09/10': { c1: { s1: 'present' } },
+      '1401/09/10': { c1: { s1: 'absent' } },
+    },
+    events: [
+      { id: 'e1', dateKey: '1405/09/15', title: 'جشن', type: 'event' },
+      { id: 'e2', dateKey: '1401/09/15', title: 'قدیمی', type: 'event' },
+    ],
+    lessonPlans: [
+      { id: 'l1', grade: 'ششم', subject: 'ریاضی', topic: 'کسر', kind: 'روزانه', body: '…', dateKey: '1405/09/01', year },
+    ],
+    plans: [
+      { id: 'p1', title: 'کار', priority: 'high', status: 'todo', startDate: '1405/09/01', dueDate: '1405/09/05' },
+      { id: 'p2', title: 'کار قدیمی', priority: 'low', status: 'todo', startDate: '1401/09/01', dueDate: '1401/09/05' },
+    ],
+    farayandEvaluations: [
+      { id: 'f1', studentId: 's1', studentName: 'علی', classId: 'c1', subject: 'ریاضی', level: 1, dateKey: '1405/09/10', academicYear: year },
+      { id: 'f2', studentId: 's1', studentName: 'علی', classId: 'c1', subject: 'ریاضی', level: 1, dateKey: '1401/09/10', academicYear: other },
+    ],
+  };
+
+  // ۱) شمارش دقیق پیش از حذف (برای هشدار)
+  const counts = yearPurgeCounts(data, year);
+  assert.equal(counts.grades, 2, 'ارزشیابی‌های همان سال + رکورد بدون سال');
+  assert.equal(counts.homework, 1);
+  assert.equal(counts.attendanceDays, 1);
+  assert.equal(counts.events, 1);
+  assert.equal(counts.lessonPlans, 1);
+  assert.equal(counts.plans, 1);
+  assert.equal(counts.farayandEvaluations, 1);
+  assert.equal(counts.classes, 1);
+  assert.equal(counts.students, 2);
+  assert.equal(totalPurged(counts), 2 + 1 + 1 + 1 + 1 + 1 + 1);
+  assert.deepEqual(yearsInUse(data), [other, year].sort());
+
+  // ۲) حذف کامل همان سال
+  const next = purgeAcademicYear(data, year) as any;
+  assert.equal(next.grades.length, 1);
+  assert.equal(next.grades[0].id, 'g2', 'فقط رکورد سال دیگر می‌ماند');
+  assert.equal(next.homework.length, 1);
+  assert.equal(next.homework[0].id, 'h2');
+  assert.deepEqual(Object.keys(next.attendance), ['1401/09/10'], 'حضور و غیاب همان سال پاک می‌شود');
+  assert.equal(next.events.length, 1);
+  assert.equal(next.lessonPlans.length, 0);
+  assert.equal(next.plans.length, 1);
+  assert.equal(next.farayandEvaluations.length, 1);
+  // کلاس‌ها و دانش‌آموزان می‌مانند تا سال بعد دوباره وارد نشوند
+  assert.equal(next.classes.length, 1);
+  assert.equal(next.classes[0].students.length, 2);
+  // سال حذف‌شده از فهرست می‌رود و سال فعال به سال باقی‌مانده می‌رود
+  assert.deepEqual(next.academicYears, [other]);
+  assert.equal(next.academicYear, other);
+  // حذف سالی که فعال نیست، سال فعال را دست نمی‌زند
+  const next2 = purgeAcademicYear(data, other) as any;
+  assert.equal(next2.academicYear, year);
+  assert.equal(next2.grades.length, 2);
+  // حذف سال ناموجود، داده را خراب نمی‌کند
+  assert.equal((purgeAcademicYear(data, '') as any).grades.length, 3);
+});
+
+test('حذف سال تحصیلی: صفحه هشدار صریح و دکمهٔ تأیید دارد', () => {
+  const src = readFileSync('screens/teacher/SchoolYear.tsx', 'utf8');
+  for (const part of [
+    'تمام اطلاعات همان سال کامل پاک می‌شود', 'برگشتی ندارد', 'بله، همین سال را حذف کن', 'انصراف',
+    'yearPurgeCounts', 'purgeAcademicYear', 'کلاس‌ها و دانش‌آموزان',
+  ]) {
+    assert.ok(src.includes(part), `هشدار حذف سال بخش «${part}» را ندارد`);
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* دکمهٔ خانه در سربرگ، نام معلم در دستیار، نبود پاپ‌آپ مزاحم          */
+/* ------------------------------------------------------------------ */
+
+test('سربرگ: دکمهٔ خانه فقط در صفحه‌های داخلی است و به تب خانه می‌رود', () => {
+  const header = readFileSync('components/Header.tsx', 'utf8');
+  assert.ok(header.includes("accessibilityLabel=\"رفتن به خانه\""), 'دکمهٔ خانه در سربرگ نیست');
+  assert.ok(header.includes('nav.goTab(0)'), 'دکمهٔ خانه باید به تب خانه برود');
+  assert.ok(/const homeButton = onBack && nav\?\.goTab/.test(header), 'دکمهٔ خانه باید فقط با onBack (صفحهٔ داخلی) بیاید');
+  // در چهار صفحهٔ اصلی onBack داده نمی‌شود، پس دکمهٔ خانه و بازگشت نمی‌آیند
+  for (const file of ['screens/teacher/TeacherHome.tsx', 'screens/teacher/MyClass.tsx', 'screens/teacher/EdTools.tsx', 'screens/teacher/AiAssistant.tsx']) {
+    const src = readFileSync(file, 'utf8');
+    assert.ok(!/Header[^>]*\bonBack=/.test(src.replace(/\n/g, ' ')), `${file}: صفحهٔ اصلی نباید onBack داشته باشد (وگرنه دکمهٔ خانه می‌آید)`);
+  }
+  // صفحه‌های داخلی onBack دارند → دکمهٔ خانه می‌گیرند
+  const school = readFileSync('screens/teacher/SchoolYear.tsx', 'utf8');
+  assert.ok(school.includes('<Header onBack={onBack}'), 'صفحهٔ داخلی باید دکمهٔ بازگشت/خانه داشته باشد');
+  // جای دکمه: کنار دکمهٔ بازگشت در سمت چپ سربرگ
+  assert.ok(header.includes('{homeButton}'), 'دکمهٔ خانه در چیدمان سربرگ رندر نمی‌شود');
+});
+
+test('دستیار هوشمند: نام معلم ثبت‌شده در پروفایل را صدا می‌زند', () => {
+  const remote = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
+  assert.ok(remote.includes('export function systemPromptFor'), 'سازندهٔ پرامپت با نام معلم نیست');
+  const withName = systemPromptFor('حمید عزیزی');
+  assert.ok(withName.includes('حمید عزیزی'), 'نام معلم در پرامپت سیستمی نیامد');
+  assert.ok(withName.includes('معلم گرامی'), 'باید از نام‌های عمومی منع کند');
+  assert.equal(systemPromptFor(''), AI_SYSTEM_PROMPT, 'بدون نام، پرامپت پیش‌فرض دست‌نخورده می‌ماند');
+  assert.equal(systemPromptFor('   '), AI_SYSTEM_PROMPT);
+  // نام از profile.teacherName خوانده و به هر دو مسیر گفت‌وگو و تحلیل فایل داده می‌شود
+  const assistant = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok((assistant.match(/systemPromptFor\(data\.profile\?\.teacherName\)/g) || []).length >= 2, 'نام معلم به مسیرهای دستیار پاس داده نمی‌شود');
+  const client = readFileSync('lib/teacher/aiClient.ts', 'utf8');
+  assert.ok(client.includes('...(opts.systemPrompt ? { system: opts.systemPrompt } : {})'), 'analyzeAI پرامپت سیستمی را نمی‌فرستد');
+  // پاسخ آفلاین هم نام معلم را صدا می‌زند
+  const local = readFileSync('lib/teacher/aiLocal.ts', 'utf8');
+  assert.ok(local.includes("const hello = String(ctx.teacherName || '').trim() ? `${String(ctx.teacherName).trim()} عزیز، ` : '';"), 'پاسخ آفلاین نام معلم را صدا نمی‌زند');
+  const offline = generateTeacherAI('یک طرح درس برای ریاضی', 'auto', { teacherName: 'زهرا محمدی' });
+  assert.ok(offline.body.startsWith('زهرا محمدی عزیز، '), 'سرآغاز پاسخ آفلاین با نام معلم نیست');
+  // پرامپت سیستمی از سقف سرور بزرگ‌تر نشود
+  assert.ok(systemPromptFor('نام بسیار طولانی معلم برای آزمون سقف نویسه‌ها').length < 4000, 'پرامپت از سقف ۴۰۰۰ نویسهٔ سرور بیشتر شد');
+});
+
+test('هیچ پاپ‌آپ مزاحمی خودکار باز نمی‌شود: کارت «نصب روی دستگاه» کامل حذف شد', () => {
+  assert.ok(!existsSync('components/InstallBanner.tsx'), 'کامپوننت InstallBanner باید حذف شده باشد');
+  const app = readFileSync('App.tsx', 'utf8');
+  assert.ok(!app.includes('InstallBanner'), 'App هنوز InstallBanner را رندر می‌کند');
+  assert.ok(!app.includes('__farayandInstallPrompt'), 'پرامپت نصب وب نباید در App باشد');
+  assert.ok(!app.includes('را نصب کن'), 'متن دعوت به نصب نباید در برنامه بماند');
+  // اسنک‌بار بازگرداندن فقط پس از حذف چیزی می‌آید و پایین‌تر از دکمهٔ شناور می‌نشیند
+  const snack = readFileSync('components/kit/snackbar.tsx', 'utf8');
+  assert.ok(snack.includes('bottom: safeBottom + 84'), 'اسنک‌بار باید پایین‌تر از دکمهٔ شناور بنشیند');
+  assert.ok(snack.includes('useSafeAreaInsets'), 'اسنک‌بار ناحیهٔ ایمن پایین را در نظر نمی‌گیرد');
+  // هیچ Modal/FAB خودکاری در شروع برنامه باز نمی‌شود (به‌جز راهنمای اولین اجرا)
+  for (const chk of ['setTourOpen(true)', 'setAskSample(true)']) {
+    assert.ok(app.includes(chk), `رفتار مورد انتظار ${chk} در App نیست`);
+  }
+});
+
+test('کادر سفید پایین صفحه که محتوا را می‌پوشاند (کارت نصب) کامل حذف شد', () => {
+  // کارت سفید «نصب روی دستگاه» خودکار پایین صفحه می‌آمد و روی محتوا و دکمهٔ +
+  // می‌نشست؛ کامل حذف شد و نوار تب‌های شناور دست‌نخورده مانده است.
+  const app = readFileSync('App.tsx', 'utf8');
+  assert.ok(!app.includes('InstallBanner'), 'کارت سفید نصب باید از App حذف شده باشد');
+  assert.ok(app.includes("bottom: (insets.bottom || 8) + 2"), 'نوار تب پایین باید دست‌نخورده بماند');
+  // هیچ عنصر سفیدِ تمام‌عرضِ چسبیده به پایین جز نوار تب نیست
+  const whiteBottom = [...app.matchAll(/backgroundColor: theme\.tabBar/g)].length;
+  assert.ok(whiteBottom >= 1 && whiteBottom <= 2, 'پس‌زمینهٔ سفید پایین صفحه بیش از نوار تب است');
 });

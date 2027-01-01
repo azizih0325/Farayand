@@ -8,9 +8,8 @@
  * مسئولیت‌ها: بارگذاری داده از حافظهٔ دستگاه، مهاجرت، تم، ذخیرهٔ تغییرات.
  * منطق داده در model/ و لایهٔ کلید/ذخیره‌سازی در persistence.ts است.
  */
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { AppState, Platform, useColorScheme } from 'react-native';
-import { runAutoBackup } from '../autoBackup';
+import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
+import { AppState, useColorScheme } from 'react-native';
 import { loadJSON, onStorageError, saveJSON, storageUsage, flushWrites, StorageError, removeKey } from '../storage';
 import { Theme, themeForId, normalizeThemeId } from '../theme';
 import type { DataShape } from '../model/types';
@@ -161,42 +160,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
     return () => sub.remove();
   }, []);
-
-  // ── پشتیبان خودکار روزانه ────────────────────────────────────────────────
-  // ۱) یک‌بار پس از آماده‌شدن داده، اگر امروز نسخه‌ای گرفته نشده باشد (جبران روزهای غایب)
-  // ۲) هر بار خروج از برنامه: پس‌زمینه‌شدن در گوشی، پنهان‌شدن/بستن زبانه در وب
-  const dataRef = useRef(data);
-  dataRef.current = data;
-  useEffect(() => {
-    if (!ready) return;
-    let alive = true;
-    const run = () => {
-      if (!alive) return;
-      void runAutoBackup(dataRef.current).catch(() => undefined);
-    };
-    // جبران: اگر امروز هنوز نسخه‌ای نگرفته‌ایم
-    const id = setTimeout(run, 4000);
-    const sub = AppState.addEventListener('change', (st) => {
-      if (st !== 'active') run();
-    });
-    let onHide: (() => void) | null = null;
-    if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      onHide = () => {
-        if (document.visibilityState === 'hidden') run();
-      };
-      document.addEventListener('visibilitychange', onHide);
-      window.addEventListener('pagehide', onHide as any);
-    }
-    return () => {
-      alive = false;
-      clearTimeout(id);
-      sub.remove();
-      if (onHide && typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', onHide);
-        window.removeEventListener('pagehide', onHide as any);
-      }
-    };
-  }, [ready]);
 
   // سنجش دوره‌ای حجم داده (برای هشدار نزدیک‌شدن به سهمیه)
   useEffect(() => {

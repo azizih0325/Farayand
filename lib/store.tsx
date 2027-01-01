@@ -28,3 +28,8 @@ export { sectionKey, SECTION_KEYS } from './store/persistence';
 /* ابزار سال تحصیلی — پیاده‌سازی خالص در lib/yearFilter.ts               */
 /* ------------------------------------------------------------------ */
 export { inYear, filterYear } from './yearFilter';
+export {
+  normalizeAcademicYear, YEAR_ERROR_FA, academicYearOfDateKey,
+  yearsInUse, yearPurgeCounts, totalPurged, purgeAcademicYear,
+} from './model/schoolYears';
+export type { YearPurgeCounts } from './model/schoolYears';

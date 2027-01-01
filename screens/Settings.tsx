@@ -9,8 +9,7 @@ import { parseBackupText } from '../lib/security/backup';
 import { APP_THEMES, DEFAULT_THEME_ID, normalizeThemeId, type AppThemeId } from '../lib/theme';
 import { deleteProfilePhoto, pickProfilePhoto, PHOTO_PERMISSION_MESSAGE } from '../lib/avatars';
 import { ProfilePhoto } from '../components/ProfilePhoto';
-import { downloadBackup, pickBackupFile, platformLabel } from '../lib/backup';
-import { getAutoMeta, readAutoBackup, runAutoBackup, stampBackup, AutoMeta } from '../lib/autoBackup';
+import { downloadBackup, pickBackupFile, platformLabel, stampBackup } from '../lib/backup';
 import { loadJSON, saveJSONStrict, removeKey } from '../lib/storage';
 import { syncAlarms, alarmPermissionStatus, scheduledAlarmCount, alarmsSupported, syncDailyReminders, AlarmPermission } from '../lib/alarms';
 import { dailyReminderSummaryFa, GREET_MORNING, GREET_EVENING } from '../lib/dailyReminders';
@@ -56,7 +55,6 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
   const [alarmPerm, setAlarmPerm] = useState<AlarmPermission>('unsupported');
   const [alarmCount, setAlarmCount] = useState(0);
   const [alarmsMsg, setAlarmsMsg] = useState('');
-  const [autoMeta, setAutoMeta] = useState<AutoMeta>({ lastDay: '', lastAt: 0, count: 0 });
   const [busy, setBusy] = useState('');
   const [transferOpen, setTransferOpen] = useState(false);
   const [transferPreview, setTransferPreview] = useState<TransferParseResult | null>(null);
@@ -88,7 +86,6 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
     alarmPermissionStatus().then(setAlarmPerm).catch(() => undefined);
     scheduledAlarmCount().then(setAlarmCount).catch(() => undefined);
     loadJSON<any>('farayand.prerestore.v1', null).then((v) => setHasPre(!!v)).catch(() => undefined);
-    getAutoMeta().then(setAutoMeta).catch(() => undefined);
   }, [data]);
 
   const resyncAlarms = async () => {
@@ -190,38 +187,6 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
     setTransferMsg(`ورود و ادغام انجام شد: ${toFa(merged.added)} تازه، ${toFa(merged.updated)} به‌روزشده و ${toFa(merged.skipped)} تکراری.${backupNote}${mediaNote}`);
   };
 
-  const faWhen = (ts: number) => {
-    if (!ts) return '—';
-    const d = new Date(ts);
-    const p2 = (n: number) => toFa(String(n).padStart(2, '0'));
-    const sameDay = new Date().toDateString() === d.toDateString();
-    const dayLabel = sameDay ? 'امروز' : `${toFa(d.getFullYear())}/${p2(d.getMonth() + 1)}/${p2(d.getDate())}`;
-    return `${dayLabel} ساعت ${p2(d.getHours())}:${p2(d.getMinutes())}`;
-  };
-
-  /** ساخت نسخهٔ خودکار به‌صورت دستی (برای اطمینان پیش از کار حساس) */
-  const doAutoBackupNow = async () => {
-    setBusy('auto');
-    const res = await runAutoBackup(data, true);
-    setBusy('');
-    setAutoMeta(await getAutoMeta());
-    setBackupMsg(res.ok ? 'نسخهٔ خودکار همین حالا به‌روز شد.' : 'ساخت نسخهٔ خودکار ممکن نشد؛ فضای دستگاه را بررسی کن.');
-    setTimeout(() => setBackupMsg(''), 5000);
-  };
-
-  /** بارگذاری نسخهٔ خودکار در همان مسیر بازیابی (با تأیید) */
-  const restoreAuto = async () => {
-    const snap = await readAutoBackup();
-    if (!snap) {
-      setBackupMsg('هنوز نسخهٔ خودکاری ساخته نشده است.');
-      setTimeout(() => setBackupMsg(''), 4000);
-      return;
-    }
-    setRestoreText(JSON.stringify(snap.data, null, 2));
-    setRestoreOpen(true);
-    setBackupMsg(`نسخهٔ خودکار ${faWhen(snap.at)} در کادر بازیابی بارگذاری شد.`);
-  };
-
   const pickRestore = async () => { const t = await pickBackupFile(); if (t != null) setRestoreText(t); };
   const doRestore = () => {
     // اعتبارسنجی در لایهٔ امنیتی انجام می‌شود: ساختار، اندازه و کلیدهای خطرناک
@@ -241,7 +206,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
     setTimeout(() => setBackupMsg(''), 3500);
   };
 
-  /** بازیابی پس از تأیید — با گرفتن نسخهٔ پشتیبان خودکار از وضعیت فعلی */
+  /** بازیابی پس از تأیید — با نگه‌داشتن وضعیت فعلی برای بازگشت */
   const applyRestore = async () => {
     if (!restoreConfirm) return;
     const { _app, _savedAt, ...clean } = restoreConfirm as any;
@@ -438,21 +403,20 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
         </Card>
         </View>
 
-        <SectionHeader icon="cloud-upload-outline" title="داده‌ها و پشتیبان‌گیری" subtitle="پشتیبان دستی و خودکار، بازیابی و بازگشت امن به نسخهٔ پیشین" />
+        <SectionHeader icon="cloud-upload-outline" title="داده‌ها و پشتیبان‌گیری" subtitle="پشتیبان دستی، بازیابی از فایل و بازگشت امن به وضعیت پیشین" />
         <View ref={tBackup as any} collapsable={false}>
           <Card style={{ marginBottom: 10 }}>
-            <InfoRow theme={theme} icon="time-outline" label="آخرین نسخهٔ خودکار" value={autoMeta.lastAt ? faWhen(autoMeta.lastAt) : 'هنوز ساخته نشده'} />
-            <InfoRow theme={theme} icon="layers-outline" label="تعداد نسخه‌های خودکار" value={toFa(autoMeta.count)} last />
+            <InfoRow theme={theme} icon="phone-portrait-outline" label="سکو" value={platformLabel()} />
+            <InfoRow theme={theme} icon="server-outline" label="حجم داده‌های ذخیره‌شده" value={`${toFa(storageKB)} کیلوبایت`} last />
             <Row gap={8} style={{ marginTop: 10 }}>
               <Button label={busy === 'backup' ? 'در حال ذخیره…' : 'ذخیرهٔ پشتیبان'} icon="download-outline" disabled={!!busy} onPress={() => void doBackup()} style={{ flex: 1 }} />
               <Button label="بازیابی از فایل" icon="document-attach-outline" variant="soft" disabled={!!busy} onPress={() => setRestoreOpen(true)} style={{ flex: 1 }} />
             </Row>
-            <Row gap={8} style={{ marginTop: 8 }}>
-              <Button label={busy === 'auto' ? 'در حال ساخت…' : 'ساخت نسخهٔ خودکار'} icon="refresh-outline" variant="soft" disabled={!!busy} onPress={() => void doAutoBackupNow()} style={{ flex: 1 }} />
-              <Button label="بازیابی خودکار" icon="cloud-download-outline" variant="ghost" disabled={!!busy} onPress={() => void restoreAuto()} style={{ flex: 1 }} />
-            </Row>
             {hasPre && <Button label="بازگشت به وضعیت پیشین" icon="return-up-back-outline" variant="danger" disabled={!!busy} onPress={() => void undoRestore()} style={{ marginTop: 8 }} />}
             {!!backupMsg && <T size={11} color={theme.primary} style={{ marginTop: 10, lineHeight: 19 }}>{backupMsg}</T>}
+            <T size={10.5} color={theme.muted} style={{ marginTop: 10, lineHeight: 18 }}>
+              پشتیبان‌گیری فقط دستی و با فایل انجام می‌شود؛ هیچ نسخه‌ای خودکار در پس‌زمینه ساخته نمی‌شود.
+            </T>
           </Card>
         </View>
 
@@ -539,7 +503,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
           <Row gap={8} style={{ alignItems: 'flex-start' }}>
             <Ionicons name="alert-circle-outline" size={18} color={theme.warning} style={{ marginTop: 2 }} />
             <T size={12.5} color={theme.subtext} style={{ flex: 1, lineHeight: 22 }}>
-              اطلاعات فعلی با محتوای فایل پشتیبان جایگزین می‌شود. پیش از جایگزینی، یک نسخهٔ خودکار از وضعیت فعلی نگه داشته می‌شود تا در صورت اشتباه بتوانی برگردی.
+              اطلاعات فعلی با محتوای فایل پشتیبان جایگزین می‌شود. پیش از جایگزینی، وضعیت فعلی نگه داشته می‌شود تا در صورت اشتباه بتوانی برگردی.
             </T>
           </Row>
         </Card>

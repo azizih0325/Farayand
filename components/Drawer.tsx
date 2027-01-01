@@ -32,6 +32,10 @@ export type DrawerGroup = { title: string; tone: 'primary' | 'accent' | 'subtext
  *
  * ضمناً پاپ‌شیت «چینش سایر امکانات» (که فقط برای بخش حذف‌شدهٔ «سایر امکانات» بود)
  * کامل برداشته شده است.
+ *
+ * ادغام (به‌دستور کاربر): گزینهٔ «سوابق ارزشیابی و کارنامه» حذف و کامل در
+ * «گزارش‌ها» ادغام شد — هر دو یک صفحه‌اند (`Reports`) و کارنامهٔ ماهانه/سالانه و
+ * آرشیو ارزشیابی‌ها همان‌جا با بخش‌های تحلیلی گزارش در یک صفحهٔ یکپارچه آمده‌اند.
  */
 export const MENU_GROUPS: DrawerGroup[] = [
   {
@@ -39,7 +43,6 @@ export const MENU_GROUPS: DrawerGroup[] = [
     tone: 'primary',
     items: [
       { label: 'پروفایل معلم', icon: 'person-outline', action: { kind: 'screen', name: 'Profile' } },
-      { label: 'سوابق ارزشیابی و کارنامه', icon: 'archive-outline', action: { kind: 'screen', name: 'GradeRecords' } },
       { label: 'مدیریت سال تحصیلی', icon: 'calendar-number-outline', action: { kind: 'screen', name: 'SchoolYear' } },
       { label: 'برنامه هفتگی', icon: 'calendar-outline', action: { kind: 'screen', name: 'TeacherSchedule' } },
     ],
@@ -50,7 +53,7 @@ export const MENU_GROUPS: DrawerGroup[] = [
     items: [
       { label: 'برنامه‌ریز شخصی', icon: 'list-outline', action: { kind: 'screen', name: 'Planner' } },
       { label: 'تقویم آموزشی', icon: 'today-outline', action: { kind: 'screen', name: 'Calendar' } },
-      { label: 'گزارش‌ها', icon: 'analytics-outline', action: { kind: 'screen', name: 'Reports' } },
+      { label: 'گزارش‌ها و کارنامه', icon: 'analytics-outline', action: { kind: 'screen', name: 'Reports' } },
     ],
   },
   {

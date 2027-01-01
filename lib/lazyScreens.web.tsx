@@ -82,9 +82,6 @@ export const People = people.Component;
 const gradeBook = makeLazy(() => import('../screens/teacher/GradeBook'), 'GradeBook');
 export const GradeBook = gradeBook.Component;
 
-const gradeRecords = makeLazy(() => import('../screens/teacher/GradeRecords'), 'GradeRecords');
-export const GradeRecords = gradeRecords.Component;
-
 const schoolYear = makeLazy(() => import('../screens/teacher/SchoolYear'), 'SchoolYear');
 export const SchoolYear = schoolYear.Component;
 

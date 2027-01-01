@@ -32,12 +32,11 @@ import { TeacherHome } from './screens/teacher/TeacherHome';
 // بقیهٔ صفحه‌ها تنبل بارگذاری می‌شوند (وب: تکه‌های جدا، نیتیو: مستقیم)
 import {
   Attendance, TeacherSchedule, Planner, Calendar, Exams, Settings,
-  MyClass, AiAssistant, GradeBook, GradeRecords, SchoolYear, Homework, EdTools,
+  MyClass, AiAssistant, GradeBook, SchoolYear, Homework, EdTools,
   Reports, LessonPlans, ExamBuilder, Profile, About, People, Farayand, prefetchScreens,
 } from './lib/lazyScreens';
 
 import { FadeSlide } from './components/motion';
-import { InstallBanner } from './components/InstallBanner';
 import { Splash } from './components/Splash';
 import { ScreenSkeleton } from './components/ScreenSkeleton';
 import { AlarmWatcher } from './components/AlarmWatcher';
@@ -277,7 +276,6 @@ function Shell() {
       case 'Planner': return <Planner onBack={goBack} />;
       case 'Calendar': return <Calendar onBack={goBack} />;
       case 'GradeBook': return <GradeBook onBack={goBack} />;
-      case 'GradeRecords': return <GradeRecords onBack={goBack} />;
       case 'SchoolYear': return <SchoolYear onBack={goBack} />;
       case 'Homework': return <Homework onBack={goBack} />;
       case 'LessonPlans': return <LessonPlans onBack={goBack} />;
@@ -411,7 +409,6 @@ function Shell() {
         )}
         <AlarmWatcher />
         <UpdateNotice />
-        <InstallBanner bottomOffset={stack.length === 0 ? 62 : 12} />
         <Drawer
           visible={menuOpen}
           onClose={() => setMenuOpen(false)}

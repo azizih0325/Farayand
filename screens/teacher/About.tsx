@@ -28,7 +28,7 @@ const FEATURES: { icon: string; title: string; note: string }[] = [
   { icon: 'sparkles-outline', title: 'دستیار هوشمند معلم', note: 'کمک به نوشتن بازخورد، طرح درس و تحلیل عملکرد' },
   { icon: 'calendar-outline', title: 'برنامه و تقویم', note: 'برنامهٔ هفتگی، تقویم شمسی، برنامه‌ریز و یادآورها' },
   { icon: 'analytics-outline', title: 'گزارش‌ها', note: 'عملکرد کلاس و دانش‌آموز، حضور، تکالیف و آزمون' },
-  { icon: 'business-outline', title: 'سال تحصیلی و مدرسه', note: 'سال تحصیلی فعال و اطلاعات مدرسه، مدیر و معلم' },
+  { icon: 'business-outline', title: 'سال تحصیلی و مدرسه', note: 'تعریف دستی سال تحصیلی، حذف سال با هشدار و اطلاعات مدرسه، مدیر و معلم' },
 ];
 
 const HIGHLIGHTS = ['بدون نیاز به ثبت‌نام', 'فارسی و راست‌به‌چپ', 'داده روی دستگاه خودت', 'دستیار هوشمند آنلاین'];

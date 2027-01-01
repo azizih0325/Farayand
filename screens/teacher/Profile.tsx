@@ -56,13 +56,16 @@ export function Profile({ onBack }: { onBack: () => void }) {
     setTimeout(() => setPhotoMsg(''), 4000);
   };
 
+  /** سال تحصیلی فعال — فقط از میان سال‌هایی که معلم خودش در «مدیریت سال تحصیلی» تعریف کرده */
   const setYear = (y: string) => update((d) => ({ ...d, academicYear: y }));
   const yearOptions = useMemo(() => {
-    const [jy] = todayJalali();
-    const opts = academicYearOptions(jy);
-    if (!opts.includes(data.academicYear)) opts.unshift(data.academicYear);
-    return opts;
-  }, [data.academicYear]);
+    const list = [...new Set([...(data.academicYears || []), data.academicYear].filter(Boolean))];
+    if (list.length === 0) {
+      const [jy] = todayJalali();
+      return academicYearOptions(jy).slice(0, 3);
+    }
+    return list.sort();
+  }, [data.academicYears, data.academicYear]);
 
   const toggle = (set: Set<string>, v: string, apply: (s: Set<string>) => void) => {
     const next = new Set(set);

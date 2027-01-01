@@ -803,6 +803,8 @@ export function generateTeacherAI(prompt: string, mode: AiMode = 'auto', ctx: Ai
   const stepsBlock = `\n\nگام‌های بعدی پیشنهادی\n${nextSteps.map((x, i) => `${i + 1}) ${x}`).join('\n')}`;
   const baseTitle = AI_MODES.find((x) => x.key === m)?.label || 'دستیار هوشمند';
   const title = m === 'quiz' ? `آزمونک ${meta.count ?? 10} سؤالی` : baseTitle;
-  const branded = `${body}${ansBlock}${clarifyBlock}${dataBlock}${stepsBlock}\n\n———————————————\nفرایند ارزشیابی — دستیار هوشمند معلمان ایران\nطراحی و توسعه: حمید عزیزی\n© تمامی حقوق محفوظ است.`;
+  // به‌دستور کاربر: دستیار نام معلم ثبت‌شده در «پروفایل معلم» را صدا می‌زند
+  const hello = String(ctx.teacherName || '').trim() ? `${String(ctx.teacherName).trim()} عزیز، ` : '';
+  const branded = `${hello}${body}${ansBlock}${clarifyBlock}${dataBlock}${stepsBlock}\n\n———————————————\nفرایند ارزشیابی — دستیار هوشمند معلمان ایران\nطراحی و توسعه: حمید عزیزی\n© تمامی حقوق محفوظ است.`;
   return { title, body: branded, mode: m, needsReview: true, meta, data, nextSteps, clarify };
 }

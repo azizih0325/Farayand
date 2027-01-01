@@ -26,7 +26,7 @@ import { useStore, uid } from '../../lib/store';
 import { parseAiQuestions, countAiQuestions, normalizeQuestionText } from '../../lib/domain/teacher';
 import { todayKeyJ, toFa } from '../../lib/persian';
 import { askAI, analyzeAI } from '../../lib/teacher/aiClient';
-import type { ChatTurn, EngineName } from '../../lib/teacher/aiRemote';
+import { systemPromptFor, type ChatTurn, type EngineName } from '../../lib/teacher/aiRemote';
 import {
   geminiKeyPool, getGeminiKeys, addGeminiKey, removeGeminiKey, looksLikeGeminiKey,
   keyTail, resetGeminiKeyStates, geminiKeyState, reloadAiKeysFromStore, activeGeminiKey,
@@ -313,6 +313,7 @@ export function AiAssistant() {
             mime: file.mime,
             data: file.data,
             question: prompt,
+            systemPrompt: systemPromptFor(data.profile?.teacherName),
             userGeminiKey: activeGeminiKey(),
             userGroqKey: activeGroqKey(),
             keyless,
@@ -321,6 +322,7 @@ export function AiAssistant() {
           })
         : await askAI(historyRef.current, {
             keyless,
+            systemPrompt: systemPromptFor(data.profile?.teacherName),
             userGeminiKey: activeGeminiKey(),
             userGroqKey: activeGroqKey(),
             extraKeyEntries: extraKeyEntries(),

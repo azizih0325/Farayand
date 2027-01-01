@@ -41,6 +41,22 @@ export const AI_SYSTEM_PROMPT = [
   'نام تو «دستیار فرایند ارزشیابی» است و خود را مدل یا شرکت دیگری معرفی نکن.',
 ].join('\n');
 
+/**
+ * پرامپت سیستمی با نام معلم.
+ *
+ * به‌دستور کاربر: دستیار باید نام معلمی را که در «پروفایل معلم» ثبت شده صدا بزند.
+ * نام از `profile.teacherName` می‌آید و اگر خالی باشد، پرامپت پیش‌فرض دست‌نخورده
+ * می‌ماند (هیچ نام ساختگی‌ای اضافه نمی‌شود).
+ */
+export function systemPromptFor(teacherName?: string): string {
+  const name = String(teacherName || '').trim();
+  if (!name) return AI_SYSTEM_PROMPT;
+  return [
+    AI_SYSTEM_PROMPT,
+    `نام معلمی که با تو گفت‌وگو می‌کند «${name}» است؛ در شروع پاسخ‌ها و هر جا لازم بود او را با همین نام صدا بزن (مثلاً «${name} عزیز») و از نام‌های عمومی مثل «معلم گرامی» استفاده نکن.`,
+  ].join('\n');
+}
+
 const ENDPOINT = 'https://text.pollinations.ai/openai';
 
 /** یک خط SSE (یا JSON خام) را به متن دلتا تبدیل می‌کند؛ خطوط بدون محتوا null برمی‌گردانند */

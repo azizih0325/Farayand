@@ -194,6 +194,8 @@ export type AnalyzeOpts = {
   /** base64 محتوای فایل (PDF یا متنی) — سقف ۷۰۰KB */
   data: string;
   question: string;
+  /** پرامپت سیستمی (نام معلم از پروفایل) */
+  systemPrompt?: string;
   userGeminiKey?: string;
   userGroqKey?: string;
   keyless?: boolean;
@@ -218,6 +220,7 @@ export async function analyzeAI(opts: AnalyzeOpts): Promise<AskAiResult> {
         mime: opts.mime,
         data: opts.data,
         question: opts.question,
+        ...(opts.systemPrompt ? { system: opts.systemPrompt } : {}),
         ...(opts.userGeminiKey ? { userGeminiKey: opts.userGeminiKey } : {}),
         ...(opts.userGroqKey ? { userGroqKey: opts.userGroqKey } : {}),
         ...(opts.keyless ? { keyless: true } : {}),

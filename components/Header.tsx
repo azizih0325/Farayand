@@ -69,6 +69,23 @@ export function Header({ title, subtitle, onBack, right, hideSearch, menuRight }
     </Pressable>
   ) : null;
 
+  /**
+   * دکمهٔ «خانه» — به‌دستور کاربر: فقط در صفحه‌های داخلی (همان‌هایی که دکمهٔ بازگشت
+   * دارند) بالای سربرگ می‌آید و به تب «خانه» برمی‌گرداند. در چهار صفحهٔ اصلی
+   * (خانه، کلاس‌ها، ابزارها، دستیار) نمایش داده نمی‌شود.
+   */
+  const homeButton = onBack && nav?.goTab ? (
+    <Pressable
+      onPress={() => nav.goTab(0)}
+      hitSlop={12}
+      accessibilityRole="button"
+      accessibilityLabel="رفتن به خانه"
+      style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.20)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' }}
+    >
+      <Ionicons name="home-outline" size={20} color="#fff" />
+    </Pressable>
+  ) : null;
+
   const backButton = onBack ? (
     <Pressable
       onPress={onBack}
@@ -112,6 +129,7 @@ export function Header({ title, subtitle, onBack, right, hideSearch, menuRight }
           <Row gap={compact ? 6 : 10}>
             {right}
             {searchButton}
+            {homeButton}
             {backButton}
           </Row>
         </Row>

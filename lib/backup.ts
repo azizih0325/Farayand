@@ -15,7 +15,6 @@ import { Platform, Share } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
-
 export type BackupResult = { ok: boolean; fileName: string; location: string; method?: string };
 export type ShareResult = { ok: boolean; method: string; message: string };
 export type PermItem = { icon: string; label: string; state: 'granted' | 'ask' | 'unsupported'; hint: string };
@@ -177,6 +176,8 @@ async function saveOnIos(fileName: string, json: string): Promise<BackupResult> 
   } catch {}
   return { ok: false, fileName, location: '' };
 }
+
+export { SCHEMA_VERSION, checksum, stampBackup, inspectBackup } from './security/backupStamp';
 
 /* ------------------------------------------------------------------ */
 /* API عمومی                                                            */
