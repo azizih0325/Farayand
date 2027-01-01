@@ -165,7 +165,7 @@ export function clearGeminiModel() {
 const LS_EXTRA = 'farayand.aikeys.extra.v1';
 const LS_EXTRA_STATE = 'farayand.aikeys.extra.state.v1';
 const extraStates = createKeyStateStore(LS_EXTRA_STATE);
-const EXTRA_IDS = ['cloudflare', 'sambanova', 'openrouter', 'arena', 'openai', 'deepseek', 'mistral'] as const;
+const EXTRA_IDS = ['cloudflare', 'sambanova', 'openrouter', 'openai', 'deepseek', 'mistral'] as const;
 export type ExtraKeyProviderId = (typeof EXTRA_IDS)[number];
 
 export const EXTRA_PROVIDER_IDS: readonly ExtraKeyProviderId[] = EXTRA_IDS;
@@ -204,9 +204,6 @@ export function looksLikeExtraKey(provider: string, key: string): boolean {
   if (provider === 'mistral') return /^[A-Za-z0-9_-]{20,}$/.test(k) && !/^sk-/.test(k);
   if (provider === 'cloudflare') return /^[A-Za-z0-9_-]{35,50}$/.test(k);
   if (provider === 'openrouter') return /^sk-or-v1-[A-Za-z0-9_-]{16,}$/.test(k);
-  // Arena: کلیدها معمولاً با ar- شروع می‌شوند، ولی قالب دقیق عمومی نیست؛
-  // پس هر رشتهٔ بلند بی‌فاصله پذیرفته می‌شود (نه چیزی که شبیه sk- بقیه باشد).
-  if (provider === 'arena') return /^[A-Za-z0-9_-]{20,}$/.test(k);
   return false;
 }
 
