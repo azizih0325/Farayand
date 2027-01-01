@@ -113,6 +113,9 @@ import {
   AI_MAX_THREADS, type AiThread,
 } from '../lib/aiThreads';
 import { detectAiCard, cardToMarkdown, cardToPrintHtml } from '../lib/teacher/cards';
+import { shouldUseDirectInternet, directEngineOrder, DIRECT_NOTE_FA } from '../lib/teacher/netFallback';
+import { askAI } from '../lib/teacher/aiClient';
+import { hasPersonalKeys } from '../lib/teacher/directInternet';
 
 type Test = { name: string; fn: () => void | Promise<void> };
 const tests: Test[] = [];
@@ -6148,4 +6151,89 @@ test('شیت‌ها تا پایین‌ترین نقطهٔ صفحه می‌رون
   assert.ok(sheet.includes('statusBarTranslucent'), 'شیت باید تمام‌صفحه (زیر نوار وضعیت) باشد');
   assert.ok(sheet.includes('paddingBottom: (insets.bottom || 0) + 20'), 'دکمه‌های پایین شیت باید بالای ناحیهٔ ایمن بنشینند');
   assert.ok(sheet.includes('paddingBottom: footer ? 20 : (insets.bottom || 0) + 44'), 'انتهای محتوای شیت باید ناحیهٔ ایمن را حساب کند');
+});
+
+/* ---------------------- دستیار: اینترنت مستقیم در قطعی سرور ---------------------- */
+
+test('تعیین مسیر «اینترنت مستقیم»: خطای شبکه/۵xx سرور → مسیر مستقیم؛ خطای خودِ درخواست → نه', () => {
+  // سرور در دسترس نیست (fetch رد شد) → باید مسیر مستقیم امتحان شود
+  assert.equal(shouldUseDirectInternet({ resOk: false }), true, 'خطای شبکه باید مسیر مستقیم را فعال کند');
+  for (const status of [404, 500, 502, 503, 504, 521, 522, 524]) {
+    assert.equal(shouldUseDirectInternet({ resOk: true, status }), true, `کد ${status} یعنی سرور نیست`);
+  }
+  // پاسخ‌های خودِ سرور دربارهٔ درخواست → نباید مسیر مستقیم را جای آن بگذارد
+  for (const status of [200, 400, 401, 409, 429]) {
+    assert.equal(shouldUseDirectInternet({ resOk: true, status, gotStreamEvent: true }), false, `کد ${status} خطای درخواست است`);
+  }
+  // پاسخ ۲۰۰ بی‌رویداد (پراکسی/سرور ناقص) → مسیر مستقیم
+  assert.equal(shouldUseDirectInternet({ resOk: true, status: 200, gotStreamEvent: false }), true, 'جریان خالی باید مسیر مستقیم را فعال کند');
+});
+
+test('ترتیب موتورهای مسیر مستقیم: اول موتور بدون کلید، بعد فقط کلیدهای شخصی معلم', () => {
+  assert.deepEqual(directEngineOrder(false, false), ['pollinations']);
+  assert.deepEqual(directEngineOrder(true, false), ['pollinations', 'gemini']);
+  assert.deepEqual(directEngineOrder(false, true), ['pollinations', 'groq']);
+  assert.deepEqual(directEngineOrder(true, true), ['pollinations', 'gemini', 'groq']);
+  assert.ok(DIRECT_NOTE_FA.includes('مستقیم'), 'یادداشت مسیر مستقیم باید صادقانه باشد');
+  assert.equal(hasPersonalKeys({}), false);
+  assert.equal(hasPersonalKeys({ apiKeys: ['  '] }), false);
+  assert.equal(hasPersonalKeys({ apiKeys: ['AIza-test-key-123456'] }), true);
+});
+
+test('کلاینت در قطعی سرور به اینترنت مستقیم برمی‌گردد؛ در پاسخ سالم سرور دست نمی‌زند', async () => {
+  const client = readFileSync('lib/teacher/aiClient.ts', 'utf8');
+  assert.ok(client.includes("from './netFallback'"), 'کلاینت باید تصمیم‌گیر مسیر مستقیم را بخواند');
+  assert.ok(client.includes("await import('./directInternet')"), 'بارگذاری تنگ‌شدهٔ مسیر مستقیم لازم است (بدون دامنهٔ خارجی در باندل اولیه)');
+  assert.ok(!/generativelanguage|api\.groq\.com|text\.pollinations/.test(client), 'aiClient نباید دامنهٔ خارجی داشته باشد');
+
+  // ۱) پاسخ سالم سرور → همان پاسخ، بدون رفتن به مسیر مستقیم
+  const originalFetch = (globalThis as any).fetch;
+  const urls: string[] = [];
+  (globalThis as any).fetch = async (url: any, init: any) => {
+    urls.push(String(url));
+    assert.ok(!/pollinations|generativelanguage|groq/.test(String(url)), 'در پاسخ سالم نباید به موتور خارجی برود');
+    return new Response('data: {"t":"delta","text":"سلام سرور"}\n\ndata: {"t":"done","engine":"gemini","ms":12}\n\n', { status: 200 });
+  };
+  const ok = await askAI([{ role: 'user', content: 'سلام' }], {});
+  assert.ok(ok.ok && ok.text === 'سلام سرور' && ok.engine === 'gemini', JSON.stringify(ok));
+  assert.ok(!ok.ok ? false : !ok.note, 'پاسخ سرور نباید یادداشت مسیر مستقیم داشته باشد');
+
+  // ۲) سرور ۵۰۴ → مسیر مستقیم (موتور بدون کلید) و یادداشت صادقانه
+  clearGeminiKey(); resetGeminiKeyStates(); clearGroqKeys(); resetGroqKeyStates();
+  const directUrls: string[] = [];
+  (globalThis as any).fetch = async (url: any) => {
+    directUrls.push(String(url));
+    if (String(url).includes('/api/ai/chat')) return new Response('x', { status: 504 });
+    if (String(url).includes('pollinations')) {
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'جواب مستقیم' } }] }), { status: 200 });
+    }
+    return new Response('x', { status: 500 });
+  };
+  const direct = await askAI([{ role: 'user', content: 'سلام' }], {});
+  (globalThis as any).fetch = originalFetch;
+  assert.ok(direct.ok && direct.text === 'جواب مستقیم', JSON.stringify(direct));
+  assert.equal(direct.engine, 'pollinations');
+  assert.ok(direct.ok && direct.note === DIRECT_NOTE_FA, 'یادداشت صادقانهٔ مسیر مستقیم نیامده');
+  assert.ok(directUrls.some((u) => u.includes('pollinations')), 'در قطعی سرور باید به میزبان بدون کلید وصل شود');
+
+  // ۳) سرور غایب و اینترنت هم قطع → خطای شبکهٔ صادقانه (نه پاسخ ساختگی)
+  (globalThis as any).fetch = async () => { throw new TypeError('Failed to fetch'); };
+  const down = await askAI([{ role: 'user', content: 'سلام' }], {});
+  (globalThis as any).fetch = originalFetch;
+  clearGeminiKey(); resetGeminiKeyStates(); clearGroqKeys(); resetGroqKeyStates();
+  assert.equal(down.ok, false);
+  assert.equal(down.code, 'network');
+});
+
+test('سیاست CSP مسیر مستقیم را باز می‌کند ولی دامنهٔ عمومی باز نمی‌گذارد', () => {
+  for (const f of ['vercel.json', 'tools/vercel-static.json']) {
+    const src = readFileSync(f, 'utf8');
+    assert.ok(src.includes('https://text.pollinations.ai'), `${f}: میزبان متنی بدون کلید در CSP نیست`);
+    assert.ok(src.includes('https://image.pollinations.ai'), `${f}: میزبان تصویر بدون کلید در CSP نیست`);
+    assert.ok(src.includes('https://generativelanguage.googleapis.com'), `${f}: میزبان Gemini در CSP نیست`);
+    assert.ok(src.includes('https://api.groq.com'), `${f}: میزبان Groq در CSP نیست`);
+    assert.ok(src.includes("connect-src 'self'"), `${f}: same-origin باید همچنان مجاز باشد`);
+    assert.ok(!/connect-src[^;]*\*/.test(src), `${f}: CSP نباید دامنهٔ عمومی (*) بدهد`);
+    assert.ok(!/connect-src[^;]*https:(?!\/)/.test(src), `${f}: CSP نباید کل https را باز کند`);
+  }
 });

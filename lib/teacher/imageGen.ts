@@ -269,6 +269,8 @@ export async function expandImagePromptDetailed(
     [{ role: 'user', content: [...baseLines, repair || ''].filter(Boolean).join('\n') }],
     { signal: opts?.signal, timeoutMs: 35000, userGeminiKey: opts?.apiKeys?.[0], userGroqKey: opts?.groqKeys?.[0] },
   );
+  /* نکته: askAI خودش در قطعی سرور مسیر «اینترنت مستقیم» را امتحان می‌کند؛
+     پس ترجمهٔ پرامپت هم بدون سرور کار می‌کند. */
   const repairNote = 'Previous answer was rejected by validation: subject_fa must echo the Persian subject exactly, subject_en must be its faithful translation, and prompt_en must contain subject_en verbatim while keeping the requested format. Return corrected JSON only.';
   let remoteCode: RemoteErr['code'] | undefined;
   try {

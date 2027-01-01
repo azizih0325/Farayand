@@ -12,6 +12,7 @@ import { remoteErrorFa, type ChatTurn, type EngineName, type RemoteErr, type Rem
 import { apiUrl } from './apiBase';
 import { getGeminiKey, type KeyHealthUpdate } from './aiKey';
 import { createUtf8Decoder } from '../utf8';
+import { shouldUseDirectInternet, DIRECT_NOTE_FA } from './netFallback';
 
 export type AskAiResult =
   | (RemoteOk & { engine?: EngineName; keyTail?: string; note?: string; model?: string; ms?: number; keyHealth?: KeyHealthUpdate[] })
@@ -71,7 +72,8 @@ function errFromPayload(status: number, payload: any): RemoteErr {
 }
 
 /** خواندن رویدادهای SSE یک پاسخ — برای /api/ai/chat و /api/ai/analyze مشترک است */
-async function consumeSse(res: Response, onDelta?: (full: string) => void): Promise<AskAiResult> {
+async function consumeSse(res: Response, onDelta?: (full: string) => void, meta?: { status?: number; gotEvent?: boolean }): Promise<AskAiResult> {
+  if (meta) meta.status = res.status;
   if (!res.ok) {
     let payload: unknown = null;
     try {
@@ -100,6 +102,7 @@ async function consumeSse(res: Response, onDelta?: (full: string) => void): Prom
     } catch {
       return;
     }
+    if (meta) meta.gotEvent = true;
     if (ev.t === 'delta') {
       full = typeof ev.text === 'string' ? ev.text : full;
       onDelta?.(full);
@@ -165,23 +168,67 @@ export async function askAI(turns: ChatTurn[], opts: AskAiOpts = {}): Promise<As
             .filter(([p, k]) => p && typeof k === 'string' && k)
             .map(([p, k]) => ({ p, k }))
         : [];
-    const res = await fetch(API_PATH, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        turns,
-        ...(opts.systemPrompt ? { system: opts.systemPrompt } : {}),
-        ...(opts.userGeminiKey ? { userGeminiKey: opts.userGeminiKey } : {}),
-        ...(opts.userGroqKey ? { userGroqKey: opts.userGroqKey } : {}),
-        ...(extraEntries.length ? { extraKeys: extraEntries } : {}),
-        ...(opts.keyless ? { keyless: true } : {}),
-      }),
-      signal: controller.signal,
-    });
+    const meta: { status?: number; gotEvent?: boolean } = {};
+    let viaServer: AskAiResult | null = null;
+    let networkDown = false;
+    try {
+      const res = await fetch(API_PATH, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          turns,
+          ...(opts.systemPrompt ? { system: opts.systemPrompt } : {}),
+          ...(opts.userGeminiKey ? { userGeminiKey: opts.userGeminiKey } : {}),
+          ...(opts.userGroqKey ? { userGroqKey: opts.userGroqKey } : {}),
+          ...(extraEntries.length ? { extraKeys: extraEntries } : {}),
+          ...(opts.keyless ? { keyless: true } : {}),
+        }),
+        signal: controller.signal,
+      });
+      viaServer = await consumeSse(res, opts.onDelta, meta);
+    } catch {
+      networkDown = true;
+    }
 
-    return await consumeSse(res, opts.onDelta);
-  } catch {
-    return { ok: false, code: 'network', message: remoteErrorFa('network') };
+    // مسیر سرور در دسترس نیست؟ → «اینترنت مستقیم» (کلید شخصی یا موتور بدون کلید)
+    const needsDirect = networkDown ||
+      !viaServer ||
+      shouldUseDirectInternet({ resOk: true, status: meta.status, gotStreamEvent: meta.gotEvent === true });
+    if (needsDirect && !opts.signal?.aborted && !controller.signal.aborted) {
+      if (networkDown) viaServer = { ok: false, code: 'network', message: remoteErrorFa('network') };
+      try {
+        const { askDirectInternet } = await import('./directInternet');
+        opts.onDelta?.('');
+        const direct = await askDirectInternet(turns, {
+          onDelta: opts.onDelta,
+          signal: controller.signal,
+          timeoutMs: opts.timeoutMs,
+          systemPrompt: opts.systemPrompt,
+          apiKeys: opts.userGeminiKey ? [opts.userGeminiKey] : [],
+          groqKeys: opts.userGroqKey ? [opts.userGroqKey] : [],
+        });
+        if (direct.ok && direct.text) {
+          return {
+            ok: true,
+            text: direct.text,
+            engine: direct.engine,
+            note: DIRECT_NOTE_FA,
+            ...(extraEntries.length ? {} : {}),
+          };
+        }
+        // خطای گذرا/سهمیه در مسیر مستقیم هم بود → خطای صادقانهٔ همان مسیر
+        return {
+          ok: false,
+          code: direct.code || 'network',
+          message: direct.message || remoteErrorFa('network'),
+          ...(direct.retryAfterSec ? { retryAfterSec: direct.retryAfterSec } : {}),
+        };
+      } catch {
+        /* می‌افتیم به گزارش خطای مسیر سرور */
+      }
+    }
+
+    return viaServer ?? { ok: false, code: 'network', message: remoteErrorFa('network') };
   } finally {
     clearTimeout(timer);
     opts.signal?.removeEventListener('abort', onAbort);
