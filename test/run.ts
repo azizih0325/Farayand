@@ -113,7 +113,7 @@ import {
   loadAiThreads, searchThreads, starredMessages, threadTitle, threadPreview, sanitizeThreads, createThread,
   AI_MAX_THREADS, type AiThread,
 } from '../lib/aiThreads';
-import { detectAiCard, cardToMarkdown, cardToPrintHtml } from '../lib/teacher/cards';
+import { detectAiCard, isSmallTalkPrompt, cardToMarkdown, cardToPrintHtml } from '../lib/teacher/cards';
 import { shouldUseDirectInternet, directEngineOrder, DIRECT_NOTE_FA, MIRROR_NOTE_FA } from '../lib/teacher/netFallback';
 import { mirrorGateways, addMirrorGateway, removeMirrorGateway, clearMirrorGateways, normalizeMirrorUrl, __setMirrorStore } from '../lib/teacher/mirrorGateways';
 import { askAI } from '../lib/teacher/aiClient';
@@ -6671,4 +6671,53 @@ test('درگاه جایگزین در پنل دستیار قابل ثبت و حذ
   assert.ok(ai.includes('addMirrorGateway') && ai.includes('removeMirrorGateway'), 'افزودن/حذف درگاه وصل نیست');
   assert.ok(ai.includes('mirrorGateways()[0] ? { endpoint'), 'درگاه جایگزین به askAI داده نمی‌شود');
   assert.ok(ai.includes('هیچ کلید شخصی‌ات جایی فرستاده نمی‌شود'), 'توضیح صادقانهٔ بی‌کلید بودن لازم است');
+});
+
+/* ------------- «سلام به دستیار» نباید کارت طرح درس بسازد (شکایت کاربر) ------------- */
+
+test('سلام و گفت‌وگوی ساده هرگز کارت طرح درس/آزمون نمی‌شود', () => {
+  // همان متن ساختاری که مدل برای سلام می‌داد و کارت «طرح درس» می‌شد
+  const greetingCard = [
+    '## سلام و احوال‌پرسی',
+    'سلام معلم عزیز، امیدوارم روز خوبی داشته باشید.',
+    '## موضوع گفت‌وگو',
+    'من دستیار آموزشی هستم.',
+    '## پیشنهاد',
+    'در خدمتم.',
+  ].join('\n');
+  for (const p of ['سلام', 'سلام خوبی؟', 'ممنون', 'مرسی از تو', 'خدانگهدار', 'سلام عزیز']) {
+    assert.equal(isSmallTalkPrompt(p), true, `«${p}» باید گفت‌وگوی ساده باشد`);
+    assert.equal(detectAiCard(greetingCard, p), null, `«${p}» نباید کارت بسازد`);
+  }
+  // پاسخ کوتاه بی‌ساختار و بی‌قصد ساختاریافته هم کارت نمی‌شود
+  assert.equal(detectAiCard('سلام! من دستیار فرایند ارزشیابی هستم. چه کمکی بکنم؟', 'سلام'), null);
+  // اما درخواست واقعی همچنان کارت می‌سازد
+  assert.equal(isSmallTalkPrompt('طرح درس علوم پنجم'), false);
+  assert.equal(isSmallTalkPrompt('یک آزمون کوتاه ریاضی بساز'), false);
+  const real = ['# طرح درس علوم پنجم', '## اهداف', '۱. هدف اول', '۲. هدف دوم', '## فعالیت معلم', '۱. توضیح درس', '۲. پرسش و پاسخ', '## ارزشیابی', '۱. پرسش شفاهی', '۲. تمرین گروهی'].join('\n');
+  const c = detectAiCard(real, 'طرح درس علوم پنجم');
+  assert.ok(c && c.kind === 'lesson', 'درخواست واقعی طرح درس باید کارت بسازد');
+});
+
+test('دروازهٔ پس از پاسخ در صفحه: سلام → کارت نشان نده؛ متن خام بمان', () => {
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('isSmallTalkPrompt(m.prompt)'), 'دروازهٔ سلام در رندر نیست');
+  assert.ok(src.includes('talkOnly'), 'پاسخ کوتاه باید از کارت‌شدن معاف شود');
+  assert.ok(src.includes('isSmallTalkPrompt,' ) || src.includes('isSmallTalkPrompt }'), 'تابع گفت‌وگوی ساده ایمپورت نشده');
+  // پیام‌های کوتاه حتی اگر مدل ## بدهد کارت نمی‌شوند
+  const shortCard = '## موضوع\nسلام\n## پیشنهاد\nدر خدمتم';
+  assert.equal(detectAiCard(shortCard, 'سلام'), null);
+});
+
+test('دستور نقش: سلام کوتاه جواب بگیرد و کارت بی‌دلیل ساخته نشود', () => {
+  assert.ok(/سلام و احوال‌پرسی/.test(AI_SYSTEM_PROMPT), 'قاعدهٔ سلام کوتاه در دستور نقش نیست');
+  assert.ok(/فقط وقتی.*صریحاً/.test(AI_SYSTEM_PROMPT), 'قاعدهٔ «ساختار فقط با درخواست صریح» نیست');
+  assert.ok(AI_SYSTEM_PROMPT.includes('هرگز سرفصل ##'), 'منع سرفصل‌سازی برای گفت‌وگوی معمولی نیست');
+});
+
+test('باگ برچسب: خروجی آزمون نباید به‌عنوان «طرح درس» بازتفسیر شود', () => {
+  // آزمون ناقص (یک سؤال) نباید در پارسر طرح درس بیفتد و کارت طرح درس بسازد
+  const examish = ['# آزمون علوم', '## سؤال‌ها', '۱. چرخهٔ آب از کجا آغاز می‌شود؟', 'پاسخ: تبخیر', '## بارم', 'هر سؤال ۲ نمره', '## زمان', '۲۰ دقیقه'].join('\n');
+  const c = detectAiCard(examish, 'آزمون علوم بساز');
+  assert.ok(!c || c.kind !== 'lesson', 'خروجی آزمون به کارت طرح درس تبدیل شد');
 });

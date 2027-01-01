@@ -80,11 +80,70 @@ function firstTitleFrom(lines: string[], fallback: string): string {
   return fallback;
 }
 
+/**
+ * سقف حجم برای «کارت شدن»: یک پاسخ چندخطی کوتاه (سلام و احوال‌پرسی، پاسخ دومخطی)
+ * هرگز نباید به کارت تبدیل شود. کارت واقعی (طرح درس/آزمون/کاربرگ/سند) همیشه
+ * چند بند و چند خط است.
+ */
+export const CARD_MIN_LINES = 5;
+export const CARD_MIN_CHARS = 220;
+
+/**
+ * نشانهٔ «قصد ساختاریافته» در پرامپت معلم: اگر خودش طرح درس/آزمون/کاربرگ/نامه
+ * خواسته، خروجی کوتاه هم کارت می‌شود (آزمون دو سؤالی واقعی است).
+ */
+const STRUCTURED_PROMPT = /طرح درس|برنامهٔ تدریس|برنامه تدریس|سناریو|درس‌نامه|درسنامه|کاربرگ|فلش|ورقه|آزمون|امتحان|سؤالات|سوالات|سؤال|سوال|پرسش|نامه|گزارش|صورت جلسه|صورت‌جلسه|اطلاعیه|پیش‌نویس|دعوتنامه|رخصت|مرخصی|لایحه|شکایت|اداری|فعالیت گروهی|محتوای آموزشی/;
+
+/**
+ * سرفصل‌های «کارتی»: عنوان‌هایی که در طرح درس/کاربرگ/سند رسمی می‌آیند.
+ * پاسخ گفت‌وگوی معمولی (سلام و احوال‌پرسی) چنین سرفصل‌هایی ندارد.
+ */
+const CARD_HEADING_WORDS = /هدف|اهداف|فعالیت|ارزشیابی|سنجش|زمان‌بندی|زمان|رسانه|پیش‌نیاز|مقدمه|محتوا|جمع‌بندی|تمرین|تمرین‌ها|فضای پاسخ|پاسخ|سربرگ|بدنه|امضا|موضوع|کلاس|پایه|سؤالات|سوالات|سؤال‌ها|سوال‌ها|بارم|پاسخ‌نامه|روش|مراحل|ابزار|تکلیف|تکالیف|نکات|درس|گام‌ها|شرح|توضیح/;
+
+/** پاسخ گفت‌وگویی کوتاه (سلام، تشکر، معرفی خود) — هرگز کارت نمی‌شود */
+function smallTalk(raw: string): boolean {
+  const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean);
+  return lines.length < CARD_MIN_LINES || raw.trim().length < CARD_MIN_CHARS;
+}
+
+/**
+ * پرامپت «گفت‌وگوی ساده»: فقط سلام/احوال‌پرسی/تشکر یا پرسش کوتاه عمومی.
+ * در این حالت هرگز کارت نمی‌سازیم — حتی اگر مدل بی‌ربط ساختار طرح درس بدهد
+ * (شکایت ثبت‌شدهٔ کاربر: «به دستیار سلام می‌دهم، کارت طرح درس نشان می‌دهد»).
+ */
+/** کلمه‌های گفت‌وگوی روزمره — هر ترکیبی از این‌ها «سلام و احوال‌پرسی» است */
+const SMALL_TALK_WORDS = new Set([
+  'سلام', 'درود', 'وقت بخیر', 'صبح بخیر', 'ظهر بخیر', 'عصر بخیر', 'شب بخیر', 'خوبی', 'چطوری', 'حالت چطوره',
+  'ممنون', 'مرسی', 'متشکرم', 'سپاس', 'تشکر', 'خداحافظ', 'خدانگهدار', 'بای', 'آفرین', 'عالی', 'چه خوب',
+  'درسته', 'باشه', 'بله', 'نه', 'خب', 'عزیز', 'معلم', 'استاد', 'دوست', 'جان', 'از', 'تو', 'شما', 'هم',
+  'خیلی', 'لطف', 'دارم', 'می‌کنم', 'چطور', 'چطورید', 'چخبر', 'خبری', 'نیست', 'روز', 'به', 'خیر', 'امیدوارم',
+  'خوب', 'باشی', 'خوش', 'وقت', 'حالت', 'ممنونم',
+]);
+
+export function isSmallTalkPrompt(prompt?: string): boolean {
+  const p = (prompt || '').trim();
+  if (!p) return false;
+  if (STRUCTURED_PROMPT.test(p)) return false; // خودش سند/طرح درس خواسته
+  const bare = p.replace(/[\s\u200c.,!؟?…:؛;-]+/g, ' ').trim();
+  if (!bare || bare.length > 40) return false;
+  const words = bare.split(' ').filter(Boolean);
+  if (words.length > 6) return false;
+  return words.every((w) => SMALL_TALK_WORDS.has(w) || SMALL_TALK_WORDS.has(w.replace(/[\u200c]/g, '')));
+}
+
+/** دست‌کم دو سرفصل ## «کارتی» در متن هست؟ */
+function hasCardHeadings(lines: string[]): boolean {
+  const heads = lines.map((l) => l.trim()).filter((l) => /^#{2,4}\s/.test(l)).map((l) => l.replace(/^#+\s*/, ''));
+  return heads.filter((h) => CARD_HEADING_WORDS.test(h)).length >= 2;
+}
+
 /** طرح درس/کاربرگ/سند: حداقل ۲ سرفصل ## با محتوا */
-function parseLesson(lines: string[], kind: SectionKind = 'lesson'): LessonPlanCard | null {
+function parseLesson(lines: string[], kind: SectionKind = 'lesson', prompt?: string): LessonPlanCard | null {
   const sections: CardSection[] = [];
   let current: CardSection | null = null;
   let h1 = '';
+  /** عنوان/بخش‌های خوراک آزمون — نباید به‌عنوان «طرح درس» بازتفسیر شوند */
+  let examSignal = false;
   for (const rawLine of lines) {
     const line = rawLine.trim();
     const h = line.match(HEADING);
@@ -94,6 +153,10 @@ function parseLesson(lines: string[], kind: SectionKind = 'lesson'): LessonPlanC
         current = null;
         continue;
       }
+      // سرفصلی که عملاً فقط «سؤال‌ها/سؤالات/پاسخ‌نامه» است نشانهٔ آزمون است
+      // (نه سرفصلی مثل «سؤال‌های کلاسی» در یک طرح درس).
+      const core = h[1].replace(MD_JUNK, '').trim();
+      if (/^پاسخ\s*نامه$/.test(core) || (core.length <= 20 && /^(سؤال|سوال|پرسش)(‌ها|ها|ات|‌های)?$/.test(core))) examSignal = true;
       current = { heading: h[1].replace(MD_JUNK, '').replace(/\*\*/g, '').trim(), lines: [] };
       sections.push(current);
       continue;
@@ -107,6 +170,11 @@ function parseLesson(lines: string[], kind: SectionKind = 'lesson'): LessonPlanC
     }
     current.lines.push(text);
   }
+  if (examSignal) return null; // این خروجی آزمون است، نه طرح درس
+  // پاسخ کوتاه گفت‌وگو (سلام و احوال‌پرسی) کارت نیست — مگر آنکه خودِ معلم صریحاً
+  // سند/طرح درس/کاربرگ خواسته باشد یا سرفصل‌ها «کارتی» باشند.
+  const raw = lines.join('\n');
+  if (smallTalk(raw) && !(STRUCTURED_PROMPT.test(prompt || '') || hasCardHeadings(lines))) return null;
   let real = sections.filter((s) => s.heading && s.lines.length > 0);
   if (real.length < 2) return null;
   const total = real.reduce((n, s) => n + s.lines.length, 0);
@@ -234,8 +302,15 @@ export function sectionKindOf(text: string, prompt?: string): SectionKind {
 export function detectAiCard(text: string, prompt?: string): AiCard | null {
   const raw = (text || '').trim();
   if (!raw) return null;
+  // سلام/احوال‌پرسی/تشکر → پاسخ گفت‌وگویی؛ هرگز کارت، حتی اگر مدل ساختار داد
+  if (isSmallTalkPrompt(prompt)) return null;
   const lines = raw.split('\n');
-  return parseExam(lines) || parseLesson(lines, sectionKindOf(raw, prompt));
+  // آزمون اول: یک آزمون کوتاه (۲–۳ سؤال با گزینه/پاسخ) هم واقعی است و نباید با
+  // سقف حجم رد شود؛ خودِ parseExam نشانه‌های سؤال‌بودن را سخت‌گیرانه می‌خواهد.
+  const exam = parseExam(lines);
+  if (exam) return exam;
+  // گفت‌وگوی کوتاه (سلام، تشکر، پرسش عمومی) کارت نیست — حتی اگر چند سرفصل کوتاه داشته باشد
+  return parseLesson(lines, sectionKindOf(raw, prompt), prompt);
 }
 
 /** بازنویسی کارت به متن markdown — برای ذخیره، کپی و پایداری رفت‌وبرگشت */

@@ -64,7 +64,7 @@ import { MAIN_TOOLS, TOOL_CATEGORIES, isToolReady, type ToolItem } from '../../l
 import { followUpsFor } from '../../lib/teacher/followUps';
 import { RichText } from '../../components/RichText';
 import { buildClassContext } from '../../lib/teacher/context';
-import { detectAiCard, type AiCard, type SectionKind } from '../../lib/teacher/cards';
+import { detectAiCard, isSmallTalkPrompt, type AiCard, type SectionKind } from '../../lib/teacher/cards';
 import { printCard } from '../../lib/teacher/cardPrint';
 import {
   loadAiThreads, saveAiThreads, searchThreads, starredMessages, threadTitle, threadPreview, createThread,
@@ -1343,7 +1343,12 @@ export function AiAssistant() {
             {(() => {
               const raw = stripActionBlocks(m.text);
               const cardable = m.status === 'done' || m.status === 'offline';
-              const card = cardable && !m.infographic && !m.image && !m.kind ? detectAiCard(raw, m.prompt) : null;
+              // دروازهٔ پس از پاسخ: اگر خودِ معلم سلام/تشکر کرده یا پاسخ کوتاه است،
+              // حتی اگر مدل ساختار ## داد، کارت نشان نمی‌دهیم (پاسخ گفت‌وگویی می‌ماند).
+              const talkOnly = isSmallTalkPrompt(m.prompt) || raw.replace(/\s+/g, ' ').trim().length < 200;
+              const card = cardable && !talkOnly && !m.infographic && !m.image && !m.kind
+                ? detectAiCard(raw, m.prompt)
+                : null;
               if (!card) return <RichText text={raw} />;
               const showRaw = !!rawTextFor[m.id];
               return (
