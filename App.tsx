@@ -30,9 +30,9 @@ import { T, useLayout, Sheet, Button } from './components/ui';
 import { TeacherHome } from './screens/teacher/TeacherHome';
 // بقیهٔ صفحه‌ها تنبل بارگذاری می‌شوند (وب: تکه‌های جدا، نیتیو: مستقیم)
 import {
-  Attendance, TeacherSchedule, Planner, Calendar, Exams, Meetings, Sms, Settings,
-  MyClass, AiAssistant, Growth, GradeBook, Homework, EdTools, MoreTeacher,
-  ParentComm, Reports, LessonPlans, ExamBuilder, Profile, About, People, Farayand, prefetchScreens,
+  Attendance, TeacherSchedule, Planner, Calendar, Exams, Settings,
+  MyClass, AiAssistant, GradeBook, Homework, EdTools, MoreTeacher,
+  Reports, LessonPlans, ExamBuilder, Profile, About, People, Farayand, prefetchScreens,
 } from './lib/lazyScreens';
 
 import { FadeSlide, PressableScale, useHaptics } from './components/motion';
@@ -270,8 +270,6 @@ function Shell() {
     switch (top.name) {
       case 'Exams': return <Exams onBack={goBack} />;
       case 'TeacherSchedule': return <TeacherSchedule onBack={goBack} />;
-      case 'Meetings': return <Meetings onBack={goBack} />;
-      case 'Sms': return <Sms onBack={goBack} />;
       case 'People': return <People onBack={goBack} navigate={navigate} initialClassId={top.params?.classId} focusStudentId={top.params?.studentId} />;
       case 'Settings': return <Settings onBack={goBack} onStartTour={() => startGuide('intro')} focus={top.params?.focus} focusAt={top.params?.at} />;
       case 'Attendance': return <Attendance onBack={goBack} />;
@@ -281,11 +279,9 @@ function Shell() {
       case 'Homework': return <Homework onBack={goBack} />;
       case 'LessonPlans': return <LessonPlans onBack={goBack} />;
       case 'ExamBuilder': return <ExamBuilder onBack={goBack} />;
-      case 'ParentComm': return <ParentComm navigate={navigate} goTab={goTab} />;
       case 'Reports': return <Reports onBack={goBack} navigate={navigate} />;
       case 'Profile': return <Profile onBack={goBack} />;
       case 'About': return <About onBack={goBack} />;
-      case 'Growth': return <Growth onBack={goBack} />;
       case 'Farayand': return <Farayand onBack={goBack} />;
       default: return null;
     }

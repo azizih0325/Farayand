@@ -76,30 +76,17 @@ export const Calendar = calendar.Component;
 const exams = makeLazy(() => import('../screens/Exams'), 'Exams');
 export const Exams = exams.Component;
 
-const meetings = makeLazy(() => import('../screens/Meetings'), 'Meetings');
-export const Meetings = meetings.Component;
-
-const sms = makeLazy(() => import('../screens/Sms'), 'Sms');
-export const Sms = sms.Component;
-
 const settings = makeLazy(() => import('../screens/Settings'), 'Settings');
 export const Settings = settings.Component;
 
 const people = makeLazy(() => import('../screens/People'), 'People');
 export const People = people.Component;
 
-const growth = makeLazy(() => import('../screens/teacher/Growth'), 'Growth');
-export const Growth = growth.Component;
-
-
 const gradeBook = makeLazy(() => import('../screens/teacher/GradeBook'), 'GradeBook');
 export const GradeBook = gradeBook.Component;
 
 const homework = makeLazy(() => import('../screens/teacher/Homework'), 'Homework');
 export const Homework = homework.Component;
-
-const parentComm = makeLazy(() => import('../screens/teacher/ParentComm'), 'ParentComm');
-export const ParentComm = parentComm.Component;
 
 const reports = makeLazy(() => import('../screens/teacher/Reports'), 'Reports');
 export const Reports = reports.Component;

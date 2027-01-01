@@ -48,9 +48,8 @@ const QUICK_DEFS: QuickDef[] = [
   { label: 'برنامهٔ امروز', icon: 'calendar-outline', screen: 'TeacherSchedule' },
   { label: 'دستیار هوشمند', icon: 'sparkles-outline', tab: 3 },
   { label: 'کلاس‌های من', icon: 'school-outline', tab: 1 },
+  { label: 'ارزشیابی', icon: 'ribbon-outline', screen: 'GradeBook' },
   { label: 'تکالیف', icon: 'book-outline', screen: 'Homework' },
-  { label: 'دفتر نمرات', icon: 'stats-chart-outline', screen: 'GradeBook' },
-  { label: 'پیام به اولیا', icon: 'chatbubbles-outline', screen: 'Sms' },
 ];
 const QUICK_LABELS = QUICK_DEFS.map((d) => d.label);
 
@@ -132,7 +131,6 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
     if (kind === 'attendance') navigate('Attendance');
     else if (kind === 'exam') navigate('Exams');
     else if (kind === 'homework') navigate('Homework');
-    else if (kind === 'meeting') navigate('Meetings');
     else if (kind === 'plan') navigate('Planner');
     else if (kind === 'grade') navigate('GradeBook');
     else if (kind === 'reminder') navigate('Attendance');
@@ -145,7 +143,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
     'دستیار هوشمند': { detail: 'طرح درس و محتوای آموزشی', color: theme.accent },
     'کلاس‌های من': { detail: `${toFa(summaries.length)} کلاس • ${toFa(studentCount)} دانش‌آموز`, color: theme.warning },
     'تکالیف': { detail: 'پیگیری تمرین‌ها', color: theme.primary },
-    'دفتر نمرات': { detail: 'عملکرد و ارزشیابی', color: theme.success },
+    'ارزشیابی': { detail: 'ثبت ارزشیابی توصیفی', color: theme.success },
     'پیام به اولیا': { detail: 'ارتباط محترمانه و سریع', color: theme.warning },
   };
   // ترتیب و نمایش دلخواه معلم (homeQuick)؛ تعریف‌نشده = همان پیش‌فرض
@@ -179,8 +177,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
             <Ionicons name="notifications-outline" size={21} color="#FFFFFF" />
           </Pressable>
         }
-        help=""
-        helpLabel="راهنمای برنامه"
+        menuRight
       />
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         {/* نوبت نخست امروز و اقدام بعدی معلم */}

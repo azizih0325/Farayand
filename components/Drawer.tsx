@@ -19,6 +19,7 @@ export type DrawerItem = { label: string; icon: string; action: DrawerAction };
 const MAIN_ITEMS: DrawerItem[] = [
   { label: 'خانه', icon: 'home-outline', action: { kind: 'tab', index: 0 } },
   { label: 'کلاس‌های من', icon: 'school-outline', action: { kind: 'tab', index: 1 } },
+  { label: 'ارزشیابی', icon: 'ribbon-outline', action: { kind: 'screen', name: 'GradeBook' } },
   { label: 'ابزارهای آموزشی', icon: 'construct-outline', action: { kind: 'tab', index: 2 } },
   { label: 'دستیار هوشمند', icon: 'sparkles-outline', action: { kind: 'tab', index: 3 } },
   { label: 'بیشتر', icon: 'apps-outline', action: { kind: 'tab', index: 4 } },
@@ -28,19 +29,14 @@ const MAIN_ITEMS: DrawerItem[] = [
 const MORE_ITEMS: DrawerItem[] = [
   { label: 'پروفایل معلم', icon: 'person-outline', action: { kind: 'screen', name: 'Profile' } },
   { label: 'حضور و غیاب', icon: 'checkmark-done-outline', action: { kind: 'screen', name: 'Attendance' } },
-  { label: 'دفتر نمرات', icon: 'document-text-outline', action: { kind: 'screen', name: 'GradeBook' } },
   { label: 'تکالیف', icon: 'book-outline', action: { kind: 'screen', name: 'Homework' } },
   { label: 'طرح درس', icon: 'school-outline', action: { kind: 'screen', name: 'LessonPlans' } },
   { label: 'آزمون‌ساز و بانک سؤال', icon: 'help-circle-outline', action: { kind: 'screen', name: 'ExamBuilder' } },
   { label: 'برنامه هفتگی', icon: 'calendar-outline', action: { kind: 'screen', name: 'TeacherSchedule' } },
   { label: 'آزمون‌های برنامه‌ریزی‌شده', icon: 'calendar-number-outline', action: { kind: 'screen', name: 'Exams' } },
-  { label: 'ارتباط با والدین', icon: 'chatbubbles-outline', action: { kind: 'screen', name: 'ParentComm' } },
   { label: 'برنامه‌ریز شخصی', icon: 'flag-outline', action: { kind: 'screen', name: 'Planner' } },
   { label: 'تقویم آموزشی', icon: 'calendar-outline', action: { kind: 'screen', name: 'Calendar' } },
-  { label: 'پرونده حرفه‌ای', icon: 'trending-up-outline', action: { kind: 'screen', name: 'Growth' } },
   { label: 'گزارش‌ها', icon: 'analytics-outline', action: { kind: 'screen', name: 'Reports' } },
-  { label: 'پیام به والدین', icon: 'mail-outline', action: { kind: 'screen', name: 'Sms' } },
-  { label: 'ملاقات با والدین', icon: 'people-outline', action: { kind: 'screen', name: 'Meetings' } },
   { label: 'تنظیمات و پشتیبانی', icon: 'settings-outline', action: { kind: 'screen', name: 'Settings' } },
   { label: 'درباره ما', icon: 'information-circle-outline', action: { kind: 'screen', name: 'About' } },
 ];

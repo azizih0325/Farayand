@@ -379,7 +379,7 @@ test('انتقال XLSX: برگه‌های راست‌به‌چپ و داده‌
   const source = {
     lessonPlans: [{ id: 'lesson-1', grade: 'دوم', subject: 'فارسی', topic: 'دوستی', kind: 'روزانه', body: 'خواندن و نوشتن؛ تمرینِ واژه‌ها', dateKey: '1404-02-18', year: '1399-1400' }],
     exams: [{ id: 'exam-1', subject: 'ریاضی', className: 'هفتم ۱', date: '1404-03-01', time: '۰۹:۰۰', type: 'پایانی', done: false, year: '1403-1404' }],
-    teacherSchedule: [{ id: 'ts-xlsx', day: 2, period: 1, year: '1405-1406', split: true, first: { school: 'مدرسه الف', className: 'هفتم ۱', subject: 'فارسی', teacher: 'دبیر الف' }, second: { school: 'مدرسه ب', className: 'هشتم ۲', subject: 'ریاضی', teacher: 'دبیر ب' } }],
+    teacherSchedule: [{ id: 'ts-xlsx', day: 2, period: 1, year: '1405-1406', split: true, first: { school: 'مدرسه الف', className: 'هفتم ۱', subject: 'فارسی', teacher: 'معلم الف' }, second: { school: 'مدرسه ب', className: 'هشتم ۲', subject: 'ریاضی', teacher: 'معلم ب' } }],
     teacherSchedulePeriods: 7,
   } as any;
   const rows = buildPortableRows(source);
@@ -510,12 +510,12 @@ test('CSV فارسی خارجی: جدول کلاس/دانش‌آموز خودک�
   assert.equal(lessons!.data.lessonPlans[1].dateKey, '1405-02-01', 'ارقام فارسی تاریخ شمسی خوانده شوند');
   assert.equal(lessons!.data.lessonPlans[2].dateKey, '1405-01-01', 'تاریخ میلادی به کلید شمسی استاندارد شود');
 
-  const teacherGrid = delimitedTextToGrid('روز,زنگ,مدرسه,کلاس,درس,دبیر,تقسیم,مدرسه بخش دوم,کلاس بخش دوم,درس بخش دوم,دبیر بخش دوم\nسه‌شنبه,۲,مدرسه الف,هفتم ۱,ریاضی,دبیر اول,بله,مدرسه ب,هشتم ۲,علوم,دبیر دوم');
+  const teacherGrid = delimitedTextToGrid('روز,زنگ,مدرسه,کلاس,درس,معلم,تقسیم,مدرسه بخش دوم,کلاس بخش دوم,درس بخش دوم,معلم بخش دوم\nسه‌شنبه,۲,مدرسه الف,هفتم ۱,ریاضی,معلم اول,بله,مدرسه ب,هشتم ۲,علوم,معلم دوم');
   const personalSchedule = parseExternalTables([{ name: 'برنامهٔ هفتگی معلم', grid: teacherGrid }]);
   assert.ok(personalSchedule);
   assert.equal(personalSchedule!.data.teacherSchedule[0].day, 3);
   assert.equal(personalSchedule!.data.teacherSchedule[0].split, true);
-  assert.equal(personalSchedule!.data.teacherSchedule[0].second.teacher, 'دبیر دوم');
+  assert.equal(personalSchedule!.data.teacherSchedule[0].second.teacher, 'معلم دوم');
 });
 
 test('ادغام ورود: سال مقصد نمی‌خواهد، سال را فیلتر نمی‌کند و نقشهٔ حضور را عمیق ادغام می‌کند', () => {
@@ -544,7 +544,7 @@ test('JSON انتقال: پوشش همهٔ بخش‌ها و حذف کلیدها�
   const source = {
     classes: [{ id: 'c1', name: 'کلاس امن', students: [] }],
     questions: [{ id: 'q1', text: 'سؤال فارسی؟', year: '1397-1398' }],
-    teacherSchedule: [{ id: 'ts1', day: 1, period: 2, year: '1405-1406', split: true, first: { school: 'مدرسه الف', className: 'هفتم ۱', subject: 'ریاضی', teacher: 'دبیر اول' }, second: { school: 'مدرسه ب', className: 'هشتم ۲', subject: 'علوم', teacher: 'دبیر دوم' } }],
+    teacherSchedule: [{ id: 'ts1', day: 1, period: 2, year: '1405-1406', split: true, first: { school: 'مدرسه الف', className: 'هفتم ۱', subject: 'ریاضی', teacher: 'معلم اول' }, second: { school: 'مدرسه ب', className: 'هشتم ۲', subject: 'علوم', teacher: 'معلم دوم' } }],
     teacherSchedulePeriods: 7,
     academicYear: '1397-1398',
   } as any;
@@ -985,9 +985,7 @@ test('جست‌وجو: مترادف‌های بخش‌های اصلی درست �
     ['نمره', 'gradebook'], ['دفتر نمرات', 'gradebook'], ['توصیفی', 'gradebook'],
     ['تکلیف', 'homework'],
     ['طرح درس', 'lessonplans'],
-    ['والدین', 'parentcomm'], ['پیامک', 'sms'],
     ['کتابخانه', 'library'],
-    ['پرونده حرفه‌ای', 'growth'], ['رتبه‌بندی', 'growth'],
     ['گزارش', 'reports'], ['تحلیل عملکرد', 'reports'],
     ['پشتیبان', 'settings'], ['بکاپ', 'settings'],
     ['دانش آموز', 'people'],
@@ -1001,17 +999,17 @@ test('جست‌وجو: مترادف‌های بخش‌های اصلی درست �
 });
 
 test('جست‌وجوی فارسی: بدون فاصله، جمع بدون نیم‌فاصله، شکل عربی و غلط تایپی تحمل می‌شود', () => {
-  assert.ok(matchPages('دفترنمرات').map((r) => r.page.key).includes('gradebook'), 'جست‌وجوی بدون فاصله');
+  assert.ok(matchPages('ارزشیابی').map((r) => r.page.key).includes('gradebook'), 'جست‌وجوی بدون فاصله');
   assert.ok(matchPages('كتابخانه').map((r) => r.page.key).includes('library'), 'شکل عربی ک');
   assert.ok(matchPages('کتابها').map((r) => r.page.key).includes('library'), 'جمع بدون نیم‌فاصله');
   assert.ok(matchPages('امتحنات').map((r) => r.page.key).includes('exams'), 'غلط تایپی امتحانات');
-  assert.ok(matchPages('اطلاعیه والدین').length > 0, 'عبارت چندکلمه‌ای');
+  assert.ok(matchPages('ارزشیابی توصیفی').length > 0, 'عبارت چندکلمه‌ای');
   assert.equal(normalizeFa('آزمون'), normalizeFa('ازمون'), 'شکل محاوره‌ای آ/ا');
   assert.equal(normalizeFa('كتاب'), normalizeFa('کتاب'), 'ی/ك عربی');
   assert.equal(normalizeFa('اطلاعات\u200cها'), normalizeFa('اطلاعات ها'), 'نیم‌فاصله و تتول');
   // matchFields برای «داده‌ها» در جست‌وجوی سراسری
   assert.ok(matchFields(['مریم رضایی'], 'رضايي'), 'ی عربی در داده‌ها');
-  assert.ok(matchFields(['دفتر نمرات کلاس ۷'], 'دفترنمرات'), 'بدون فاصله در داده‌ها');
+  assert.ok(matchFields(['ارزشیابی توصیفی کلاس ۷'], 'ارزشیابیتوصیفی'), 'بدون فاصله در داده‌ها');
   assert.ok(matchFields(['ریاضی هشتم'], 'هشتم ریاضی'), 'چندکلمه‌ای پراکنده در فیلدها');
   assert.ok(!matchFields(['ریاضی'], 'علوم'), 'مطابقت نادرست نباید رد شود');
 });
@@ -1153,10 +1151,11 @@ test('راهنما: هدف پشتیبان واقعاً ثبت می‌شود و �
   assert.ok(settings.includes("useTourTarget('settings-backup', scrollBackupIntoView)"));
   assert.ok(settings.includes('ref={tBackup as any} collapsable={false}'));
   assert.ok(registry.includes('target.beforeMeasure?.()') && registry.includes('viewport.height'));
-  assert.ok(home.includes('help=""'), 'خانه باید فهرست راهنمای عمومی را باز کند');
-  assert.ok(ai.includes('help="ai" hideSearch'), 'در دستیار، جست‌وجو باید با راهنمای ویژه جایگزین شود');
+  // دکمهٔ علامت سؤال هدر کامل حذف شده است (دستور کاربر)
+  assert.ok(!home.includes('help="'), 'دکمهٔ راهنما نباید در خانه باشد');
+  assert.ok(!header.includes('help-circle-outline'), 'آیکون علامت سؤال نباید در هدر باشد');
   assert.ok(ai.includes('<View ref={tActions as any} collapsable={false} style={{ gap: 8, marginTop: 6 }}>'), 'هدف راهنما باید خودِ نوار تأیید/ذخیرهٔ پاسخ باشد');
-  assert.ok(header.includes('nav.openHelp!(help || undefined)'));
+  assert.ok(!header.includes('nav.openHelp!('), 'هدر نباید دکمهٔ راهنما داشته باشد');
   assert.ok(app.includes('openHelp: (section?: string)'));
   assert.equal(GUIDES.ai.find((s) => s.id === 'g-ai-3')?.target, 'ai-actions');
 });
@@ -1210,7 +1209,7 @@ test('مهاجرت: حضور و غیاب پس از بارگذاری دوباره
   assert.equal(empty.teacherSchedulePeriods, 6);
 
   const managerSchedule = [{ id: 'manager-1', day: 0, period: 1, className: 'هفتم ۱', subject: 'ریاضی', room: '', year: '1405-1406' }];
-  const teacherSchedule = [{ id: 'teacher-1', day: 1, period: 2, year: '1405-1406', split: true, first: { school: 'مدرسه الف', className: 'هفتم ۱', subject: 'علوم', teacher: 'دبیر اول' }, second: { school: 'مدرسه ب', className: 'هشتم ۱', subject: 'ریاضی', teacher: 'دبیر دوم' } }];
+  const teacherSchedule = [{ id: 'teacher-1', day: 1, period: 2, year: '1405-1406', split: true, first: { school: 'مدرسه الف', className: 'هفتم ۱', subject: 'علوم', teacher: 'معلم اول' }, second: { school: 'مدرسه ب', className: 'هشتم ۱', subject: 'ریاضی', teacher: 'معلم دوم' } }];
   const separate: any = migrate({ schedule: managerSchedule, schedulePeriods: { c1: 5 }, teacherSchedule, teacherSchedulePeriods: 3 } as any);
   assert.deepEqual(separate.schedule, managerSchedule);
   assert.deepEqual(separate.teacherSchedule, teacherSchedule);
@@ -4626,7 +4625,7 @@ test('ظاهر جدید: فیروزهٔ ملایم + پسزمینهٔ گرم + �
   assert.ok(barrel.includes('export { FlashNote }'), 'FlashNote در barrel نیست');
   const flashScreens = [
     'screens/teacher/ExamBuilder.tsx', 'screens/teacher/GradeBook.tsx', 'screens/teacher/Homework.tsx',
-    'screens/teacher/LessonPlans.tsx', 'screens/teacher/ParentComm.tsx', 'screens/teacher/Profile.tsx',
+    'screens/teacher/LessonPlans.tsx', 'screens/teacher/Profile.tsx',
     'screens/teacher/Reports.tsx', 'screens/teacher/AiAssistant.tsx',
   ];
   for (const f of flashScreens) {
@@ -5410,11 +5409,9 @@ test('حذف با نگه‌داشتن: ۳ ثانیه نگه‌داشتن، تأ�
     ['screens/teacher/ExamBuilder.tsx', 'آزمون'],
     ['screens/teacher/LessonPlans.tsx', 'طرح درس'],
     ['screens/teacher/Homework.tsx', 'تکلیف'],
-    ['screens/Meetings.tsx', 'جلسه'],
     ['screens/Calendar.tsx', 'رویداد تقویم'],
     ['screens/Planner.tsx', 'کار برنامه‌ریز'],
     ['screens/teacher/Farayand.tsx', 'میز کار'],
-    ['screens/Sms.tsx', 'قالب پیامک'],
   ] as const) {
     const src = readFileSync(file, 'utf8');
     assert.ok(src.includes('delayLongPress={LONG_PRESS_MS}'), `${label}: نگه‌داشتن ۳ ثانیه وصل نیست`);

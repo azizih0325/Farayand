@@ -31,7 +31,6 @@ const GROUPS: { title: string; tone: 'primary' | 'accent' | 'subtext'; items: It
     items: [
       { icon: 'person-outline', title: 'پروفایل معلم', subtitle: 'اطلاعات شخصی، مدارس، پایه‌ها و دروس تدریسی', screen: 'Profile' },
       { icon: 'calendar-outline', title: 'برنامه هفتگی', subtitle: 'برنامهٔ شخصی روزها و زنگ‌های تدریس', screen: 'TeacherSchedule' },
-      { icon: 'chatbubbles-outline', title: 'ارتباط با والدین', subtitle: 'پیام هوشمند، اطلاعیه و دعوت جلسه (فقط برای معلم)', screen: 'ParentComm' },
     ],
   },
   {
@@ -40,7 +39,6 @@ const GROUPS: { title: string; tone: 'primary' | 'accent' | 'subtext'; items: It
     items: [
       { icon: 'list-outline', title: 'برنامه‌ریز شخصی', subtitle: 'تقویم شمسی، رویدادها، یادآورها و اهداف', screen: 'Planner' },
       { icon: 'today-outline', title: 'تقویم آموزشی', subtitle: 'امتحانات، مناسبت‌ها، تعطیلات و گزارش روز', screen: 'Calendar' },
-      { icon: 'trending-up-outline', title: 'پرونده حرفه‌ای', subtitle: 'رزومه، سوابق، گواهی‌ها و آمادگی رتبه‌بندی', screen: 'Growth' },
       { icon: 'analytics-outline', title: 'گزارش‌ها', subtitle: 'عملکرد کلاس و دانش‌آموز، حضور، تکالیف و آزمون', screen: 'Reports' },
     ],
   },

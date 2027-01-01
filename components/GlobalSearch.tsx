@@ -76,13 +76,6 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
       }
     });
 
-    // — جلسات با اولیا —
-    (data.meetings || []).forEach((m) => {
-      if (has(m.topic, m.student, m.parent, m.className, m.notes)) {
-        push({ id: `mt-${m.id}`, kind: 'جلسه با اولیا', title: m.topic || m.student, sub: [m.student, m.date].filter(Boolean).join(' · '), icon: 'chatbubbles-outline', color: theme.warning, target: { screen: 'Meetings' } });
-      }
-    });
-
     // — برنامه‌ریزی —
     (data.plans || []).forEach((p) => {
       if (has(p.title, p.note, p.assigneeName, p.evalNote)) {
@@ -94,12 +87,6 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
     (data.events || []).forEach((e) => {
       if (has(e.title, e.dateKey)) {
         push({ id: `ev-${e.id}`, kind: e.type === 'alarm' ? 'آلارم' : e.type === 'holiday' ? 'تعطیلی' : 'رویداد', title: e.title, sub: [e.dateKey, e.time].filter(Boolean).join(' · '), icon: 'calendar-outline', color: theme.primary, target: { screen: 'Calendar' } });
-      }
-    });
-
-    (data.sms || []).forEach((s) => {
-      if (has(s.title, s.body)) {
-        push({ id: `sm-${s.id}`, kind: 'قالب پیام', title: s.title, sub: (s.body || '').slice(0, 60), icon: 'chatbox-ellipses-outline', color: theme.success, target: { screen: 'Sms' } });
       }
     });
 
@@ -126,13 +113,6 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
     (data.teacherExams || []).forEach((e) => {
       if (has(e.title, e.subject, e.chapter)) {
         push({ id: `te-${e.id}`, kind: 'آزمون ساخته‌شده', title: e.title, sub: [e.subject, e.dateKey].filter(Boolean).join(' · '), icon: 'document-text-outline', color: theme.success, target: { screen: 'ExamBuilder' } });
-      }
-    });
-
-    // — پروندهٔ حرفه‌ای —
-    (data.portfolio || []).forEach((pf) => {
-      if (has(pf.title, pf.category, pf.note)) {
-        push({ id: `pf-${pf.id}`, kind: 'پرونده حرفه‌ای', title: pf.title, sub: pf.category, icon: 'folder-outline', color: theme.accent, target: { screen: 'Growth' } });
       }
     });
 

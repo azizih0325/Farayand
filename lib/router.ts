@@ -19,8 +19,8 @@ export const TAB_COUNT = 5;
 /** صفحه‌هایی که از راه نشانی اجازهٔ باز شدن دارند (سفیدلیست) */
 export const SCREEN_NAMES = [
   'Attendance', 'GradeBook', 'Homework', 'LessonPlans', 'ExamBuilder',
-  'Exams', 'TeacherSchedule', 'Calendar', 'Planner', 'Library', 'ParentComm',
-  'Sms', 'Meetings', 'People', 'Reports', 'Profile', 'Growth', 'Settings', 'About',
+  'Exams', 'TeacherSchedule', 'Calendar', 'Planner', 'Library',
+  'People', 'Reports', 'Profile', 'Settings', 'About',
 ] as const;
 
 const ID_PARAMS = new Set<string>();
