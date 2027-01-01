@@ -12,7 +12,7 @@ import { remoteErrorFa, type ChatTurn, type EngineName, type RemoteErr, type Rem
 import { apiUrl } from './apiBase';
 import { getGeminiKey, type KeyHealthUpdate } from './aiKey';
 import { createUtf8Decoder } from '../utf8';
-import { shouldUseDirectInternet, DIRECT_NOTE_FA } from './netFallback';
+import { shouldUseDirectInternet, DIRECT_NOTE_FA, MIRROR_NOTE_FA } from './netFallback';
 import { deviceId } from '../deviceId';
 
 export type AskAiResult =
@@ -33,6 +33,8 @@ export type AskAiOpts = {
   onDelta?: (full: string) => void;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** درگاه جایگزین (نشانی کامل مثل https://host/api/ai/chat) — بدون ذخیرهٔ کلید */
+  endpoint?: string;
 };
 
 // نشانی با پایهٔ پلتفرم: وب same-origin · نیتیو آدرس مطلق سرور (apiBase)
@@ -155,6 +157,43 @@ async function consumeSse(res: Response, onDelta?: (full: string) => void, meta?
 }
 
 /** گفت‌وگو با دستیار از طریق سرور همین اپ — جریانی، قابل توقف با signal */
+
+/**
+ * تلاش با «درگاه جایگزین» (نشانی کامل API سازگار با همین قرارداد SSE).
+ * فقط درخواستِ بی‌کلید (`keyless:true`) فرستاده می‌شود تا هیچ کلید شخصی معلم به
+ * سرور ثالثی نرود؛ و پاسخ فقط وقتی پذیرفته می‌شود که جریان واقعاً رویداد داده باشد.
+ * خروجی null = جواب نداد، و باید مسیر مستقیم امتحان شود.
+ */
+async function tryMirrorGateway(endpoint: string, turns: ChatTurn[], opts: AskAiOpts): Promise<AskAiResult | null> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), Math.min(opts.timeoutMs ?? 120_000, 45_000));
+  const onAbort = () => ctl.abort();
+  opts.signal?.addEventListener('abort', onAbort);
+  try {
+    const meta: { status?: number; gotEvent?: boolean } = {};
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-farayand-device': deviceId() },
+      body: JSON.stringify({
+        turns,
+        ...(opts.systemPrompt ? { system: opts.systemPrompt } : {}),
+        keyless: true,
+      }),
+      signal: ctl.signal,
+    });
+    const r = await consumeSse(res, opts.onDelta, meta);
+    if (r.ok && r.text) {
+      return { ...r, note: MIRROR_NOTE_FA };
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', onAbort);
+  }
+}
+
 export async function askAI(turns: ChatTurn[], opts: AskAiOpts = {}): Promise<AskAiResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 120_000);
@@ -189,6 +228,17 @@ export async function askAI(turns: ChatTurn[], opts: AskAiOpts = {}): Promise<As
       viaServer = await consumeSse(res, opts.onDelta, meta);
     } catch {
       networkDown = true;
+    }
+
+    // درگاه خودمان در دسترس نبود؟ → تلاش با «درگاه‌های جایگزین» (اختیاری، بی‌کلید).
+    // برای این کار درخواستِ بدون کلید فرستاده می‌شود؛ هیچ کلید شخصی‌ای به سرور
+    // دیگری نمی‌رود. (newRequest لازم است چون signal همان کنترلر قابل استفادهٔ مجدد نیست.)
+    const needsFallback = networkDown || !viaServer || !viaServer.ok ||
+      shouldUseDirectInternet({ resOk: true, status: meta.status, gotStreamEvent: meta.gotEvent === true });
+    if (!needsFallback) return viaServer!; // درگاه خودمان سالم بود → همان پاسخ سرور
+    if (opts.endpoint && !opts.signal?.aborted && !controller.signal.aborted) {
+      const alt = await tryMirrorGateway(opts.endpoint, turns, opts);
+      if (alt) return alt;
     }
 
     // مسیر سرور در دسترس نیست؟ → «اینترنت مستقیم» (کلید شخصی یا موتور بدون کلید)

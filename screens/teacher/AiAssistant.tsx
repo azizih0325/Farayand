@@ -27,6 +27,7 @@ import { parseAiQuestions, countAiQuestions, normalizeQuestionText } from '../..
 import { todayKeyJ, toFa } from '../../lib/persian';
 import { askAI, analyzeAI } from '../../lib/teacher/aiClient';
 import { apiUrl } from '../../lib/teacher/apiBase';
+import { mirrorGateways, addMirrorGateway, removeMirrorGateway } from '../../lib/teacher/mirrorGateways';
 import { engineHealthRows, healthSummary, describeAnswerPath } from '../../lib/teacher/engineHealth';
 import { healthSnapshot } from '../../lib/teacher/keyHealth';
 import { systemPromptFor, type ChatTurn, type EngineName } from '../../lib/teacher/aiRemote';
@@ -121,6 +122,8 @@ export function AiAssistant() {
   /** هوش‌های دیگر: ارائه‌دهندهٔ انتخاب‌شده در پنل کلیدها و کلید در حال افزودن */
   const [extraSel, setExtraSel] = useState('');
   const [extraInput, setExtraInput] = useState('');
+  /** نشانی درگاه جایگزین که در حال افزودن است */
+  const [mirrorInput, setMirrorInput] = useState('');
   const pool = useMemo(() => geminiKeyPool(), [keyVer]);
   const groqPool = useMemo(() => groqKeyPool(), [keyVer]);
   const personalKeys = useMemo(() => getGeminiKeys(), [keyVer]);
@@ -354,6 +357,8 @@ export function AiAssistant() {
             extraKeyEntries: extraKeyEntries(),
             signal: ctl.signal,
             onDelta,
+            // درگاه جایگزین (اگر معلم/مدیر ثبت کرده باشد) — درخواست بی‌کلید
+            ...(mirrorGateways()[0] ? { endpoint: mirrorGateways()[0] } : {}),
           });
       // گزارش سلامت سرور: کلیدهای خراب/پرشدهٔ همین دستگاه کنار گذاشته می‌شوند
       if (applyKeyHealth(res.keyHealth) > 0) setKeyVer((v) => v + 1);
@@ -1681,6 +1686,46 @@ export function AiAssistant() {
           <T size={10.5} color={theme.muted} style={{ lineHeight: 19, textAlign: 'right' }}>
             دریافت کلید رایگان: aistudio.google.com/apikey (Google) و console.groq.com (Groq) — با حساب کاربری، بدون کارت بانکی. کلیدهای شخصی فقط روی همین دستگاه می‌مانند؛ «کلیدهای برنامه» از سرور برنامه تأمین می‌شوند و روی دستگاه ذخیره نمی‌شوند.
           </T>
+
+          {/* درگاه جایگزین (آینه) — اختیاری؛ فقط اگر سرور خودمان در دسترس نبود */}
+          <View style={{ height: 1, backgroundColor: theme.border, marginVertical: 4 }} />
+          <T size={11.5} weight="800" color={theme.text} style={{ textAlign: 'right' }}>درگاه جایگزین (اختیاری)</T>
+          <T size={10.5} color={theme.muted} style={{ lineHeight: 19, textAlign: 'right' }}>
+            اگر درگاه خودِ برنامه در دسترس نبود، اول این نشانی امتحان می‌شود (درخواست بی‌کلید؛ هیچ کلید شخصی‌ات جایی فرستاده نمی‌شود) و بعد مسیر مستقیم. نشانی باید کامل و با /api/… تمام شود — مثل https://example.vercel.app/api/ai/chat
+          </T>
+          {mirrorGateways().map((u) => (
+            <Row key={u} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.cardAlt, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
+              <T size={10.5} weight="700" color={theme.text} style={{ textAlign: 'left', flexShrink: 1 }} numberOfLines={2}>{u}</T>
+              <Pressable onPress={() => { removeMirrorGateway(u); setKeyVer((v) => v + 1); flash('درگاه جایگزین حذف شد.'); }} hitSlop={8} accessibilityLabel={`حذف درگاه جایگزین ${u}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="trash-outline" size={15} color={theme.danger} />
+              </Pressable>
+            </Row>
+          ))}
+          {!mirrorGateways().length && (
+            <T size={10.5} color={theme.muted} style={{ textAlign: 'right' }}>درگاهی ثبت نشده — دستیار بدون آن هم کار می‌کند.</T>
+          )}
+          <TextInput
+            value={mirrorInput}
+            onChangeText={setMirrorInput}
+            placeholder="https://…/api/ai/chat"
+            placeholderTextColor={theme.muted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, color: theme.text, fontSize: 12, textAlign: 'left' }}
+          />
+          <Row gap={8}>
+            <Pressable
+              onPress={() => {
+                const ok = addMirrorGateway(mirrorInput);
+                flash(ok ? 'درگاه جایگزین ثبت شد ✓' : 'نشانی معتبر نیست یا سقف ۳ درگاه پر است.');
+                if (ok) { setMirrorInput(''); setKeyVer((v) => v + 1); }
+              }}
+              accessibilityLabel="افزودن درگاه جایگزین"
+              style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}
+            >
+              <Ionicons name="git-network-outline" size={14} color={theme.subtext} /><T size={11.5} weight="800" color={theme.subtext}>افزودن درگاه</T>
+            </Pressable>
+          </Row>
         </View>
       )}
 

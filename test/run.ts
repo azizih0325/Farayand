@@ -114,7 +114,8 @@ import {
   AI_MAX_THREADS, type AiThread,
 } from '../lib/aiThreads';
 import { detectAiCard, cardToMarkdown, cardToPrintHtml } from '../lib/teacher/cards';
-import { shouldUseDirectInternet, directEngineOrder, DIRECT_NOTE_FA } from '../lib/teacher/netFallback';
+import { shouldUseDirectInternet, directEngineOrder, DIRECT_NOTE_FA, MIRROR_NOTE_FA } from '../lib/teacher/netFallback';
+import { mirrorGateways, addMirrorGateway, removeMirrorGateway, clearMirrorGateways, normalizeMirrorUrl, __setMirrorStore } from '../lib/teacher/mirrorGateways';
 import { askAI } from '../lib/teacher/aiClient';
 import { engineHealthRows, healthSummary, describeAnswerPath } from '../lib/teacher/engineHealth';
 import { hasPersonalKeys } from '../lib/teacher/directInternet';
@@ -6583,4 +6584,91 @@ test('راهنمای deploy با کد هم‌گام است (نام پروژه، 
   const rl = readFileSync('server/ai/rateLimit.ts', 'utf8');
   assert.ok(rl.includes('سقف روزانهٔ این شبکه (همهٔ دستگاه‌های یک اینترنت) پر شد'), 'پیام سقف شبکه با راهنما هم‌گام نیست');
   assert.ok(rl.includes('سقف روزانهٔ این دستگاه پر شد'), 'پیام سقف دستگاه با راهنما هم‌گام نیست');
+});
+
+/* ------------------ درگاه جایگزین (آینه) — اختیاری، بی‌کلید ------------------ */
+
+test('درگاه جایگزین: اعتبارسنجی نشانی، سقف ۳ تا، بی‌تکرار و پیش‌فرض خالی', () => {
+  __setMirrorStore([]); // ذخیره‌ساز دستگاه در تست نیست → حافظهٔ موقت
+  clearMirrorGateways();
+  assert.deepEqual(mirrorGateways(), [], 'پیش‌فرض باید خالی باشد (هیچ سرور بیرونی هارد‌کد نمی‌شود)');
+  assert.equal(normalizeMirrorUrl('https://example.vercel.app/api/ai/chat'), 'https://example.vercel.app/api/ai/chat');
+  assert.equal(normalizeMirrorUrl('http://example.com/api/ai/chat'), '', 'فقط https پذیرفته است');
+  assert.equal(normalizeMirrorUrl('https://example.com/'), '', 'نشانی باید به /api/… ختم شود');
+  assert.equal(normalizeMirrorUrl('javascript:alert(1)'), '');
+  assert.equal(normalizeMirrorUrl('https://example.com/api/ai/chat با فاصله'), '');
+  assert.equal(addMirrorGateway('ftp://x/api/ai/chat'), false, 'نشانی نامعتبر نباید ثبت شود');
+  assert.equal(addMirrorGateway('https://a.example.com/api/ai/chat'), true);
+  assert.equal(addMirrorGateway('https://a.example.com/api/ai/chat'), true, 'تکراری بی‌خطر است');
+  assert.equal(mirrorGateways().length, 1, 'تکراری دوباره اضافه نمی‌شود');
+  assert.equal(addMirrorGateway('https://b.example.com/api/ai/chat'), true);
+  assert.equal(addMirrorGateway('https://c.example.com/api/ai/chat'), true);
+  assert.equal(addMirrorGateway('https://d.example.com/api/ai/chat'), false, 'سقف ۳ درگاه');
+  assert.equal(mirrorGateways().length, 3);
+  assert.equal(removeMirrorGateway('https://b.example.com/api/ai/chat'), true);
+  assert.equal(mirrorGateways().length, 2);
+  clearMirrorGateways();
+  assert.deepEqual(mirrorGateways(), []);
+  __setMirrorStore(null);
+});
+
+test('درگاه جایگزین: بی‌کلید صدا زده می‌شود و بعد از آن مسیر مستقیم می‌آید', async () => {
+  const orig = (globalThis as any).fetch;
+  clearGeminiKey(); resetGeminiKeyStates(); clearGroqKeys(); resetGroqKeyStates();
+  const calls: Array<{ url: string; body: any }> = [];
+  (globalThis as any).fetch = async (url: any, init: any) => {
+    const u = String(url);
+    calls.push({ url: u, body: init?.body ? JSON.parse(init.body) : null });
+    if (u.includes('/api/ai/chat') && !u.includes('mirror.example')) return new Response('nope', { status: 404 });
+    if (u.includes('mirror.example')) {
+      return new Response('data: {"t":"delta","text":"از درگاه جایگزین"}\n\ndata: {"t":"done","engine":"gemini","ms":9}\n\n', { status: 200 });
+    }
+    return new Response('x', { status: 500 });
+  };
+  const r = await askAI([{ role: 'user', content: 'سلام' }], {
+    endpoint: 'https://mirror.example.com/api/ai/chat',
+    userGeminiKey: 'AIzaPERSONALKEY123456789',
+    onDelta: () => {},
+  });
+  (globalThis as any).fetch = orig;
+  assert.ok(r.ok && r.text === 'از درگاه جایگزین', JSON.stringify(r));
+  assert.ok(r.ok && r.note === MIRROR_NOTE_FA, 'یادداشت صادقانهٔ درگاه جایگزین نیامد');
+  const mirrorCall = calls.find((c) => c.url.includes('mirror.example'));
+  assert.ok(mirrorCall, 'درگاه جایگزین صدا زده نشد');
+  assert.equal(mirrorCall!.body.keyless, true, 'درخواست درگاه جایگزین باید بی‌کلید باشد');
+  assert.equal(mirrorCall!.body.userGeminiKey, undefined, 'کلید شخصی معلم نباید به درگاه جایگزین برود');
+  assert.ok(calls.some((c) => c.url.includes('/api/ai/chat') && !c.url.includes('mirror.example')), 'اول باید درگاه خودمان امتحان شود');
+  clearGeminiKey(); resetGeminiKeyStates(); resetGroqKeyStates();
+});
+
+test('درگاه جایگزین: اگر خودمان سالم باشد دست نمی‌خورد؛ در کلاینت هیچ نشانی هارد‌کد نیست', async () => {
+  __setMirrorStore([]);
+  const orig = (globalThis as any).fetch;
+  const urls: string[] = [];
+  (globalThis as any).fetch = async (url: any) => {
+    urls.push(String(url));
+    return new Response('data: {"t":"delta","text":"خودمان"}\n\ndata: {"t":"done","engine":"groq","ms":5}\n\n', { status: 200 });
+  };
+  const r = await askAI([{ role: 'user', content: 'سلام' }], { endpoint: 'https://mirror.example.com/api/ai/chat' });
+  (globalThis as any).fetch = orig;
+  __setMirrorStore(null);
+  assert.ok(r.ok && r.text === 'خودمان');
+  assert.ok(!urls.some((u) => u.includes('mirror.example')), 'وقتی درگاه خودمان سالم است نباید سراغ جایگزین رفت');
+
+  const client = readFileSync('lib/teacher/aiClient.ts', 'utf8');
+  assert.ok(!/moallemyar|moallem-yar/i.test(client), 'نباید به سرور پروژهٔ دیگری اشاره‌ای در کلاینت باشد');
+  const mirrors = readFileSync('lib/teacher/mirrorGateways.ts', 'utf8');
+  assert.ok(!/moallemyar|moallem-yar/i.test(mirrors), 'فهرست درگاه‌ها نباید هارد‌کد باشد');
+  assert.ok(!/https:\/\/[a-z0-9.-]+\.[a-z]{2,}\/api\//i.test(mirrors.replace(/\/\/.*$/gm, '')), 'هیچ نشانی درگاه نباید در کد هارد‌کد باشد');
+  // سرور خودمان: هیچ آدرس میزبان دیگری جایگزین نشده است
+  const keys = readFileSync('server/ai/keys.ts', 'utf8');
+  assert.ok(!/moallemyar/i.test(keys), 'فید کلید سرور نباید به مخزن دیگری وصل شود');
+});
+
+test('درگاه جایگزین در پنل دستیار قابل ثبت و حذف است', () => {
+  const ai = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(ai.includes('درگاه جایگزین (اختیاری)'), 'بخش درگاه جایگزین در پنل نیست');
+  assert.ok(ai.includes('addMirrorGateway') && ai.includes('removeMirrorGateway'), 'افزودن/حذف درگاه وصل نیست');
+  assert.ok(ai.includes('mirrorGateways()[0] ? { endpoint'), 'درگاه جایگزین به askAI داده نمی‌شود');
+  assert.ok(ai.includes('هیچ کلید شخصی‌ات جایی فرستاده نمی‌شود'), 'توضیح صادقانهٔ بی‌کلید بودن لازم است');
 });
