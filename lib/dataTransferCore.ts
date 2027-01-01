@@ -865,7 +865,7 @@ function externalRecord(section: string, headers: unknown[], row: unknown[], ind
   }
   if (section === 'lessonPlans') {
     if (!v.body && !v.topic) return null;
-    return { id: v.id || `lesson-import-${hashString(stableString(v))}`, grade: v.grade || '', subject: v.subject || '', topic: v.topic || '', kind: v.kind || 'روزانه', body: v.body || '', dateKey: v.dateKey || '', year: v.year };
+    return { id: v.id || `lesson-import-${hashString(stableString(v))}`, grade: v.grade || '', subject: v.subject || '', topic: v.topic || '', kind: v.kind || 'روزانه', body: v.body || '', dateKey: dateToJalali(v.dateKey || ''), year: v.year };
   }
   if (section === 'questions') {
     if (!v.text) return null;

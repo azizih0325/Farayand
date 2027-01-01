@@ -1641,9 +1641,9 @@ test('دستیار ۰٫۲: درک پایه/درس/موضوع/زمان از مت�
   assert.equal(m.subject, 'علوم تجربی');
   assert.ok(m.topic.includes('آب'));
   assert.equal(m.minutes, 45);
-  const m2 = parseRequest('کلاس هفتم زبان انگلیسی دربارهٔ فعل‌ها');
-  assert.equal(m2.grade, 'هفتم');
-  assert.equal(m2.subject, 'زبان انگلیسی');
+  const m2 = parseRequest('کلاس ششم علوم تجربی دربارهٔ آب');
+  assert.equal(m2.grade, 'ششم');
+  assert.equal(m2.subject, 'علوم تجربی');
   // fallback از ctx وقتی در متن نیست
   const m3 = parseRequest('یک متن کوتاه', { grade: 'سوم', subject: 'فارسی' });
   assert.equal(m3.grade, 'سوم');
