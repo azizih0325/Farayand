@@ -1081,7 +1081,7 @@ const KNOWN_TOUR_TARGETS = [
   'att-class', 'att-voice', 'att-counts', 'att-quick', 'att-report',
   'plan-stats', 'plan-filter', 'plan-fab', 'plan-share',
   'cal-month', 'cal-upcoming', 'cal-day', 'cal-fab',
-  'drawer-main', 'drawer-more',
+  'drawer-main',
 ];
 
 // ── راهنمای اولین اجرا ────────────────────────────────────────────────────
@@ -1137,7 +1137,6 @@ test('راهنما: هر بخش آموزشی روی تب یا هدف درست خ
   });
   assert.ok(GUIDES.menu.some((st) => st.target === 'menu'));
   assert.ok(GUIDES.menu.some((st) => st.nav?.menu === true && st.target === 'drawer-main'));
-  assert.ok(GUIDES.menu.some((st) => st.target === 'drawer-more'));
   assert.ok(GUIDES.edtools.some((st) => (st.target || '').startsWith('att-')));
   assert.ok(GUIDES.more.some((st) => st.target === 'plan-stats'));
 });
@@ -4423,7 +4422,7 @@ test('برنامه هفتگی: نام جدید در همهٔ منوها، زنگ
   assert.ok(ts.includes('clampTeacherPeriodCount'), 'محدودهٔ مجاز زنگ حفظ نشده');
 
   const drawer = readFileSync('components/Drawer.tsx', 'utf8');
-  assert.ok(drawer.includes("label: 'برنامه هفتگی'"), 'آیتم کشو به‌روز نشده');
+  assert.ok(!drawer.includes("'برنامه هفتگی'"), 'برنامه هفتگی باید از منوی همبرگری حذف شده باشد');
   const ed = readFileSync('screens/teacher/EdTools.tsx', 'utf8');
   assert.ok(ed.includes("title: 'برنامه هفتگی'"), 'ابزارک EdTools به‌روز نشده');
   const more = readFileSync('screens/teacher/MoreTeacher.tsx', 'utf8');
@@ -5118,8 +5117,8 @@ test('زنگولهٔ خانه: مجوز اعلان می‌گیرد و بخش ا�
 
 test('آواتار منوی همبرگری: تنظیمات را روی بخش آواتار و تم باز می‌کند', () => {
   const drawer = readFileSync('components/Drawer.tsx', 'utf8');
-  assert.ok(drawer.includes("onScreen('Settings', { focus: 'avatar'"), 'آواتار باید تنظیمات را روی آواتار باز کند');
-  assert.ok(drawer.includes('تنظیم آواتار و تم برنامه'), 'برچسب دسترس‌پذیری آواتار نیست');
+  assert.ok(!drawer.includes("focus: 'avatar'"), 'هدر منو دیگر به تنظیمات/آواتار نمی‌رود');
+  assert.ok(drawer.includes("{ label: 'پروفایل معلم'"), 'آیتم پروفایل معلم در منو نیست');
   const app = readFileSync('App.tsx', 'utf8');
   assert.ok(app.includes("focus={top.params?.focus}"), 'تنظیمات پارامتر focus را نمی‌گیرد');
   const settings = readFileSync('screens/Settings.tsx', 'utf8');
@@ -5675,7 +5674,7 @@ test('سوابق ارزشیابی: صفحه، خروجی PDF/تصویر و مس�
   assert.ok(web.includes('win.print()'), 'PDF وب با پنجرهٔ چاپ ساخته نمی‌شود');
   assert.ok(web.includes("canvas.toDataURL('image/png')"), 'تصویر وب از SVG ساخته نمی‌شود');
 
-  for (const file of ['App.tsx', 'lib/router.ts', 'lib/lazyScreens.tsx', 'lib/lazyScreens.web.tsx', 'components/Drawer.tsx', 'lib/searchIndex.ts']) {
+  for (const file of ['App.tsx', 'lib/router.ts', 'lib/lazyScreens.tsx', 'lib/lazyScreens.web.tsx', 'lib/searchIndex.ts']) {
     const src = readFileSync(file, 'utf8');
     assert.ok(src.includes('GradeRecords'), `${file}: صفحهٔ سوابق ارزشیابی وصل نشده است`);
   }
@@ -5686,7 +5685,7 @@ test('سال تحصیلی: ثبت اطلاعات مدرسه، مدیر و معل
   for (const part of ['مدیریت سال تحصیلی', 'نام مدرسه', 'نام مدیر مدرسه', 'نام و نام خانوادگی معلم', 'academicYear', 'principalName']) {
     assert.ok(year.includes(part), `صفحهٔ سال تحصیلی بخش «${part}» را ندارد`);
   }
-  for (const file of ['App.tsx', 'lib/router.ts', 'lib/lazyScreens.tsx', 'lib/lazyScreens.web.tsx', 'components/Drawer.tsx']) {
+  for (const file of ['App.tsx', 'lib/router.ts', 'lib/lazyScreens.tsx', 'lib/lazyScreens.web.tsx']) {
     assert.ok(readFileSync(file, 'utf8').includes('SchoolYear'), `${file}: صفحهٔ سال تحصیلی وصل نشده است`);
   }
   // دکمهٔ سریع «+» فقط در پنج صفحهٔ اصلی (stack خالی)؛ در صفحه‌های داخلی پنهان است
@@ -5737,5 +5736,53 @@ test('عنوان «ثبت ارزشیابی» در همه‌جا جای «دفت�
   const gradeBook = readFileSync('screens/teacher/GradeBook.tsx', 'utf8');
   assert.ok(gradeBook.includes('title="ثبت ارزشیابی"'), 'عنوان صفحهٔ ثبت ارزشیابی به‌روز نشده');
   const drawer = readFileSync('components/Drawer.tsx', 'utf8');
-  assert.ok(drawer.includes("label: 'ثبت ارزشیابی'"), 'برچسب منو به‌روز نشده');
+  assert.ok(!drawer.includes("label: 'ثبت ارزشیابی'"), 'ثبت ارزشیابی باید از منوی همبرگری حذف شده باشد');
+});
+
+/* ------------------- منوی همبرگری: فقط «پروفایل معلم» و «درباره ما» ------------------- */
+test('منوی همبرگری: ۱۹ گزینهٔ خواسته‌شده حذف شدند و فقط پروفایل معلم و درباره ما مانده‌اند', () => {
+  // توضیحات (کامنت) از کد جدا می‌شوند تا متن راهنما با گزینه‌ها اشتباه گرفته نشود
+  const drawer = readFileSync('components/Drawer.tsx', 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+
+  // ۱) هر ۱۹ برچسب حذف‌شده نباید در منو بمانند
+  const removed = [
+    'خانه', 'کلاس‌های من', 'ثبت ارزشیابی', 'سوابق ارزشیابی', 'ابزارهای آموزشی', 'دستیار هوشمند', 'بیشتر',
+    'حضور و غیاب', 'تکالیف', 'طرح درس', 'آزمون‌ساز و بانک سؤال', 'برنامه هفتگی', 'آزمون‌های برنامه‌ریزی‌شده',
+    'برنامه‌ریز شخصی', 'تقویم آموزشی', 'گزارش‌ها', 'مدیریت سال تحصیلی', 'تنظیمات و پشتیبانی',
+  ];
+  for (const label of removed) {
+    assert.ok(!drawer.includes(`label: '${label}'`), `گزینهٔ «${label}» باید از منوی همبرگری حذف شده باشد`);
+  }
+
+  // ۲) دو گزینهٔ باقی‌مانده
+  const items = [...drawer.matchAll(/label: '([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(items, ['پروفایل معلم', 'درباره ما'], 'منوی همبرگری باید فقط دو گزینه داشته باشد');
+  assert.ok(drawer.includes("action: { kind: 'screen', name: 'Profile' }"), 'پروفایل معلم باید به صفحهٔ Profile برود');
+  assert.ok(drawer.includes("action: { kind: 'screen', name: 'About' }"), 'درباره ما باید به صفحهٔ About برود');
+
+  // ۳) بخش «سایر امکانات» و پاپ‌شیت چینش کامل برداشته شده‌اند
+  assert.ok(!drawer.includes('سایر امکانات'), 'بخش «سایر امکانات» باید حذف شده باشد');
+  assert.ok(!drawer.includes('چینش'), 'متن/دکمهٔ «چینش» نباید در منو بماند');
+  assert.ok(!drawer.includes('orderOpen') && !drawer.includes('setOrderOpen'), 'state پاپ‌شیت چینش باید حذف شده باشد');
+  assert.ok(!drawer.includes('onLongPressEdit'), 'محرک نگه‌داشتن ۴ ثانیه‌ای پاپ‌شیت چینش باید حذف شده باشد');
+  assert.ok(!drawer.includes('SortableList'), 'فهرست کشیدنی منو باید برداشته شده باشد');
+  assert.ok(!existsSync('components/SortableList.tsx'), 'کامپوننت بی‌استفادهٔ SortableList باید حذف شده باشد');
+
+  // ۴) صفحه‌های حذف‌شده از منو همچنان از «بیشتر»/جست‌وجو در دسترس‌اند (مسیرها دست‌نخورده)
+  for (const file of ['App.tsx', 'lib/router.ts', 'lib/lazyScreens.tsx', 'lib/lazyScreens.web.tsx', 'lib/searchIndex.ts']) {
+    const src = readFileSync(file, 'utf8');
+    for (const screen of ['Attendance', 'Homework', 'LessonPlans', 'ExamBuilder', 'TeacherSchedule', 'Reports', 'Calendar', 'Settings', 'SchoolYear']) {
+      assert.ok(src.includes(screen), `${file}: مسیر صفحهٔ ${screen} نباید حذف شود`);
+    }
+  }
+});
+
+test('راهنمای تصویری: گام‌های منو با منوی دون‌گزینه‌ای هم‌خوان‌اند', () => {
+  assert.ok(!TOUR_STEPS.some((s) => s.target === 'drawer-more'), 'هدف حذف‌شدهٔ drawer-more نباید در آموزش بماند');
+  assert.ok(!GUIDES.menu.some((s: any) => s.target === 'drawer-more'), 'راهنمای بخش منو نباید به بخش حذف‌شده اشاره کند');
+  const menuBodies = [...TOUR_STEPS, ...GUIDES.menu].map((s: any) => s.body).join(' ');
+  assert.ok(!menuBodies.includes('حضور و غیاب، ثبت ارزشیابی، تکالیف، طرح درس'), 'متن آموزش باید فهرست قدیمی منو را کنار بگذارد');
+  assert.ok(menuBodies.includes('پروفایل معلم') && menuBodies.includes('درباره ما'), 'آموزش باید دو گزینهٔ باقی‌مانده را نام ببرد');
 });
