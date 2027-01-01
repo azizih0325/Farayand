@@ -1423,12 +1423,14 @@ test('حذف داده‌های نمونه: حضور و غیاب دانش‌آم�
   assert.deepEqual(day, { 'u-st-9': 'present' });
 });
 
-test('نسخهٔ نمایش‌داده‌شده در تنظیمات با نسخهٔ برنامه یکی است', () => {
+test('نسخهٔ نمایش‌داده‌شده در برنامه با نسخهٔ app.json/package یکی است', () => {
   const appJson = JSON.parse(readFileSync('app.json', 'utf8'));
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
   const versionJson = JSON.parse(readFileSync('web/version.json', 'utf8'));
   const updatesSrc = readFileSync('lib/updates.ts', 'utf8');
+  // پابرگ نسخه از تنظیمات حذف شد؛ نسخه در «درباره ما» و کارت درباره ما (App) دیده می‌شود
   const settingsSrc = readFileSync('screens/Settings.tsx', 'utf8');
+  const aboutSrc = readFileSync('screens/teacher/About.tsx', 'utf8');
   const m = updatesSrc.match(/APP_VERSION = '([0-9.]+)'/);
   assert.ok(m, 'APP_VERSION در lib/updates.ts پیدا نشد');
   const version = m![1];
@@ -1440,7 +1442,9 @@ test('نسخهٔ نمایش‌داده‌شده در تنظیمات با نسخ�
   // تنظیمات نباید عدد نسخهٔ جدا داشته باشد (باگ: «نسخه ۱٫۰٫۹» و «۱٫۰٫۱۳» ثابت)
   assert.ok(!/const APP_VERSION\s*=/.test(settingsSrc), 'عدد نسخهٔ جدا در Settings.tsx مانده است');
   assert.ok(!/نسخه ۱٫۰\./.test(settingsSrc), 'نسخهٔ ثابت فارسی در Settings.tsx مانده است');
-  assert.ok(/from '\.\.\/lib\/updates'/.test(settingsSrc), 'Settings باید APP_VERSION را از lib/updates بگیرد');
+  assert.ok(/from '\.\.\/\.\.\/lib\/updates'/.test(aboutSrc), 'درباره ما باید APP_VERSION را از lib/updates بگیرد');
+  assert.ok(/from '\.\/lib\/updates'/.test(readFileSync('App.tsx', 'utf8')), 'کارت درباره ما در App باید APP_VERSION را از lib/updates بگیرد');
+  assert.ok(!settingsSrc.includes('APP_VERSION'), 'تنظیمات دیگر نسخه‌ای نشان نمی‌دهد (پابرگ حذف شد)');
   // ۶ محل نسخه باید هم‌زمان بامپ شوند؛ یک‌بار app.json جا افتاد و بیلد برنامه شکست.
   if (existsSync('android/app/build.gradle')) {
     const gradle = readFileSync('android/app/build.gradle', 'utf8');
@@ -1520,11 +1524,13 @@ test('عکس‌های آواتار کامل حذف شدند ولی تم‌های
   assert.equal(migrated.profile.avatarId, undefined, 'avatarId نباید در داده بماند');
 });
 
-test('تنظیمات: مشخصات معلم به پروفایل رفت، درباره اپلیکیشن حذف شد، حریم خصوصی ماند', () => {
+test('تنظیمات: مشخصات معلم به پروفایل رفت، درباره اپلیکیشن و حریم خصوصی حذف شدند', () => {
   const src = readFileSync('screens/Settings.tsx', 'utf8');
   assert.ok(!src.includes('t="مشخصات معلم"'), 'مشخصات معلم باید از تنظیمات حذف شود');
   assert.ok(!src.includes('t="درباره اپلیکیشن"'), 'درباره اپلیکیشن باید از تنظیمات حذف شود');
-  assert.ok(src.includes('سیاست حریم خصوصی'), 'سیاست حریم خصوصی باید در تنظیمات بماند');
+  // به‌دستور کاربر: بخش «حریم خصوصی» با متن‌های زیرش و کدش کامل از تنظیمات پاک شد
+  assert.ok(!src.includes('حریم خصوصی'), 'بخش حریم خصوصی باید کامل از تنظیمات حذف شود');
+  assert.ok(!src.includes('PRIVACY_URL') && !src.includes('privacy.html'), 'نشانی سیاست حریم خصوصی نباید در تنظیمات بماند');
   assert.ok(!src.includes('اشتراک‌گذاری برنامه') && !src.includes('اشتراک‌گذاری بک‌آپ'), 'گزینه‌های اشتراک‌گذاری اضافی باید حذف شوند');
   assert.ok(!src.includes('دسترسی‌های لازم') && !src.includes('آلارم آزمایشی'), 'گزینه‌های تشخیصی اضافی باید حذف شوند');
   assert.ok(!src.includes('Dropdown'), 'انتخاب سال تحصیلی باید به پروفایل رفته باشد');
@@ -1598,9 +1604,10 @@ test('سیاست حریم خصوصی وجود دارد و در بیلد وب ک�
   const inject = readFileSync('inject-offline.sh', 'utf8');
   assert.ok(inject.includes('$SRC"/*.html'), 'inject-offline باید صفحه‌های ایستا را کپی کند');
   assert.ok(inject.includes('privacy.html'), 'privacy.html در سلامت‌سنجی بیلد نیست');
-  // تنظیمات باید راه ورود به آن داشته باشد
+  // به‌دستور کاربر، ردیف «سیاست حریم خصوصی» و کل بخش حریم خصوصی از صفحهٔ تنظیمات
+  // حذف شد؛ صفحهٔ ایستای web/privacy.html برای ارائه به فروشگاه دست‌نخورده مانده است.
   const settingsSrc = readFileSync('screens/Settings.tsx', 'utf8');
-  assert.ok(settingsSrc.includes('سیاست حریم خصوصی'), 'ردیف سیاست حریم خصوصی در تنظیمات نیست');
+  assert.ok(!settingsSrc.includes('سیاست حریم خصوصی'), 'ردیف سیاست حریم خصوصی باید از تنظیمات حذف شده باشد');
 });
 
 test('بستهٔ انتشار مستقیم: اسکریپت‌ها و سیاست حریم خصوصی سالم‌اند', () => {
@@ -4448,7 +4455,7 @@ test('برنامه هفتگی: نام جدید در همهٔ منوها، زنگ
   const drawer = readFileSync('components/Drawer.tsx', 'utf8');
   assert.ok(drawer.includes("label: 'برنامه هفتگی'"), 'برنامه هفتگی باید در منوی همبرگری (از صفحهٔ بیشتر منتقل‌شده) باشد');
   const ed = readFileSync('screens/teacher/EdTools.tsx', 'utf8');
-  assert.ok(ed.includes("title: 'برنامه هفتگی'"), 'ابزارک EdTools به‌روز نشده');
+  assert.ok(!ed.includes("title: 'برنامه هفتگی'"), 'برنامه هفتگی به‌دستور کاربر باید از تب ابزارها حذف شده باشد');
   // صفحهٔ «بیشتر» حذف شد؛ «برنامه هفتگی» اکنون در منوی همبرگری است
   assert.ok(!existsSync('screens/teacher/MoreTeacher.tsx'), 'صفحهٔ بیشتر باید حذف شده باشد');
   assert.ok(drawer.includes("label: 'برنامه هفتگی'"), 'برنامه هفتگی در منوی همبرگری نیست');
@@ -5845,4 +5852,42 @@ test('ویبرهٔ جابه‌جایی بین صفحه‌ها و تب‌ها ک�
   assert.ok(!motion.includes('impactAsync') && !motion.includes('notificationAsync'), 'فراخوانی لرزش نباید بماند');
   // لرزش‌های آلارم (بیرون از جابه‌جایی صفحه) دست‌نخورده می‌مانند
   assert.ok(readFileSync('lib/notify.ts', 'utf8').includes('navigator as any).vibrate'), 'ویبرهٔ آلارم باید بماند');
+});
+
+/* ------------- حذف بخش «حریم خصوصی» از تنظیمات + حذف ابزارهای خواسته‌شده از تب ابزارها ------------- */
+test('تنظیمات: بخش حریم خصوصی با متن‌ها، پابرگ و کدش کامل حذف شد', () => {
+  const src = readFileSync('screens/Settings.tsx', 'utf8');
+  for (const gone of ['حریم خصوصی', 'سیاست حریم خصوصی', 'PRIVACY_URL', 'privacy.html', 'APP_URL', 'openExternalUrl', 'ListRow']) {
+    assert.ok(!src.includes(gone), `«${gone}» نباید در تنظیمات بماند`);
+  }
+  // پابرگ پایین صفحهٔ تنظیمات هم کامل رفت
+  assert.ok(!src.includes('دستیار هوشمند معلمان ایران'), 'پابرگ پایین تنظیمات باید حذف شده باشد');
+  assert.ok(!src.includes('طراحی و توسعه: حمید عزیزی'), 'خط توسعه‌دهنده در پابرگ تنظیمات باید حذف شده باشد');
+  assert.ok(!src.includes('تمامی حقوق محفوظ است'), 'خط حقوق در پابرگ تنظیمات باید حذف شده باشد');
+  assert.ok(!src.includes('icon-256.png'), 'لوگوی پابرگ تنظیمات باید حذف شده باشد');
+  // سربرگ هم دیگر به حریم خصوصی اشاره نمی‌کند
+  assert.ok(src.includes('subtitle="ظاهر، تقویم، اعلان‌ها و پشتیبان‌گیری"'), 'زیرنویس سربرگ تنظیمات به‌روز نشده');
+  // صفحهٔ ایستای سیاست برای فروشگاه دست‌نخورده می‌ماند
+  assert.ok(existsSync('web/privacy.html'), 'صفحهٔ ایستای سیاست حریم خصوصی باید بماند');
+});
+
+test('تب ابزارهای آموزشی: هفت ابزار خواسته‌شده حذف شدند و سه ابزار باقی‌مانده سالم‌اند', () => {
+  const ed = readFileSync('screens/teacher/EdTools.tsx', 'utf8');
+  const removed = [
+    'بازخورد توصیفی', 'گزارش نیم‌سال',
+    "title: 'ثبت ارزشیابی'", "title: 'تکالیف و تحویل'", "title: 'حضور و غیاب'",
+    "title: 'برنامه هفتگی'", "title: 'کاربرگ، جزوه و محتوای کمک‌آموزشی'",
+  ];
+  for (const g of removed) {
+    assert.ok(!ed.includes(g), `«${g}» باید از تب ابزارها حذف شده باشد`);
+  }
+  // سه ابزار باقی‌مانده دست‌نخورده‌اند
+  for (const keep of ["title: 'طرح درس و سناریوی تدریس'", "title: 'آزمون‌ساز و بانک سؤال'", "title: 'آزمون‌های برنامه‌ریزی‌شده'"]) {
+    assert.ok(ed.includes(keep), `ابزار ${keep} نباید حذف شود`);
+  }
+  assert.ok(ed.includes("title: 'طرح درس آماده'") && ed.includes("title: 'آزمون آماده'"), 'دو قالب آمادهٔ باقی‌مانده باید بمانند');
+  // صفحه‌های حذف‌شده از تب ابزارها همچنان از مسیرها/جست‌وجو باز می‌شوند
+  for (const screen of ['GradeBook', 'Homework', 'Attendance', 'TeacherSchedule']) {
+    assert.ok(readFileSync('lib/router.ts', 'utf8').includes(screen) || readFileSync('lib/searchIndex.ts', 'utf8').includes(screen), `مسیر ${screen} نباید حذف شود`);
+  }
 });

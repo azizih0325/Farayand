@@ -294,7 +294,7 @@ function Shell() {
     switch (tab) {
       case 0: return <TeacherHome navigate={navigate} goTab={goTab} />;
       case 1: return <MyClass navigate={navigate} />;
-      case 2: return <EdTools navigate={navigate} goTab={goTab} />;
+      case 2: return <EdTools navigate={navigate} />;
       case 3: return <AiAssistant />;
       default: return null;
     }

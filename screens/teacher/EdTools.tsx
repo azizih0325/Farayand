@@ -15,7 +15,7 @@ import { quickActionRows } from '../../lib/domain/homeLayout';
 
 /** تب «ابزارهای آموزشی» طبق PRD ۱٫۱ — قلب تدریس و ارزشیابی معلم */
 import { useTourTarget } from '../../components/tour/registry';
-export function EdTools({ navigate, goTab }: { navigate: (n: string, p?: any) => void; goTab: (i: number) => void }) {
+export function EdTools({ navigate }: { navigate: (n: string, p?: any) => void; goTab?: (i: number) => void }) {
   const theme = useTheme();
   const tGrid = useTourTarget('edtools-grid');
   const insets = useSafeAreaInsets();
@@ -25,13 +25,8 @@ export function EdTools({ navigate, goTab }: { navigate: (n: string, p?: any) =>
   const tools = useMemo(() => [
     { icon: 'school-outline', title: 'طرح درس و سناریوی تدریس', subtitle: 'روزانه، هفتگی، سالانه؛ ساختار کامل اهداف، فعالیت معلم/دانش‌آموز و ارزشیابی', badge: `${toFa((data.lessonPlans || []).length)} طرح`, go: () => navigate('LessonPlans') },
     { icon: 'help-circle-outline', title: 'آزمون‌ساز و بانک سؤال', subtitle: '۷ نوع سؤال، سطح دشواری و بارم؛ تصحیح خودکار عینی و تأیید معلم برای تشریحی', badge: `${toFa((data.questions || []).length)} سؤال`, go: () => navigate('ExamBuilder') },
-    { icon: 'document-text-outline', title: 'ثبت ارزشیابی', subtitle: 'ارزشیابی توصیفی مقطع ابتدایی، با روند پیشرفت', badge: `${toFa((data.grades || []).length)} نمره`, go: () => navigate('GradeBook') },
-    { icon: 'book-outline', title: 'تکالیف و تحویل', subtitle: 'تعیین تکلیف با مهلت شمسی و پیگیری تحویل تک‌تک دانش‌آموزان', badge: `${toFa((data.homework || []).length)} تکلیف`, go: () => navigate('Homework') },
-    { icon: 'checkmark-done-outline', title: 'حضور و غیاب', subtitle: 'حاضر، غایب، تأخیر، غیبت موجه و غیرموجه؛ ثبت گروهی و صوتی', badge: '', go: () => navigate('Attendance') },
-    { icon: 'calendar-outline', title: 'برنامه هفتگی', subtitle: 'جدول روزها و زنگ‌ها؛ تعیین مدرسه، کلاس و درس؛ امکان تقسیم هر زنگ به دو بخش ۴۵ دقیقه‌ای', badge: '', go: () => navigate('TeacherSchedule') },
-    { icon: 'create-outline', title: 'کاربرگ، جزوه و محتوای کمک‌آموزشی', subtitle: 'با دستیار هوشمند بساز، ویرایش کن و در کتابخانهٔ شخصی نگه دار', badge: '', go: () => goTab(3) },
     { icon: 'document-outline', title: 'آزمون‌های برنامه‌ریزی‌شده', subtitle: 'تقویم آزمون‌ها، کوئیز و پایانی در کنار مناسبت‌ها و جلسات', badge: `${toFa((data.exams || []).filter((e) => !e.done).length)} پیش رو`, go: () => navigate('Exams') },
-  ], [data, navigate, goTab]);
+  ], [data, navigate]);
 
   // «قالب‌های آمادهٔ دورهٔ تحصیلی» — دقیقاً مثل کارت‌های «شروع سریع» صفحهٔ خانه:
   // همان اندازه، همان چیدمان آیکون‌کنار‌متن، همان شعاع و تایپوگرافی؛ فقط با رنگ نقش.
@@ -39,8 +34,6 @@ export function EdTools({ navigate, goTab }: { navigate: (n: string, p?: any) =>
     () => [
       { title: 'طرح درس آماده', detail: 'روزانه، هفتگی و سالانه با ساختار کامل', icon: 'school-outline', color: theme.primary, go: () => navigate('LessonPlans') },
       { title: 'آزمون آماده', detail: '۷ نوع سؤال با بارم و پاسخ‌نامه', icon: 'help-circle-outline', color: theme.accent, go: () => navigate('ExamBuilder') },
-      { title: 'بازخورد توصیفی', detail: 'جملهٔ آمادهٔ کارنامه برای هر دانش‌آموز', icon: 'chatbubbles-outline', color: theme.success, go: () => navigate('GradeBook') },
-      { title: 'گزارش نیم‌سال', detail: 'خلاصهٔ عملکرد کلاس، آمادهٔ چاپ', icon: 'analytics-outline', color: theme.warning, go: () => navigate('Reports') },
     ],
     [navigate, theme],
   );

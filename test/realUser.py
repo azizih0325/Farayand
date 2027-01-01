@@ -44,7 +44,7 @@ CHROMIUM = os.environ.get("CHROMIUM_PATH") or "/home/user/.cache/ms-playwright/c
 FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
 
 QUICK_LABELS = ["حضور و غیاب", "برنامهٔ امروز", "دستیار هوشمند", "کلاس‌های من", "دفتر نمرات"]
-TEMPLATE_LABELS = ["طرح درس آماده", "آزمون آماده", "بازخورد توصیفی", "گزارش نیم‌سال"]
+TEMPLATE_LABELS = ["طرح درس آماده", "آزمون آماده"]
 TABS = ["خانه", "کلاس‌های من", "ابزارهای آموزشی", "دستیار هوشمند"]
 
 results: list[tuple[bool, str, str]] = []

@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, Image } from 'react-native';
+import { View, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../lib/icons';
 import { Header } from '../components/Header';
-import { T, Card, Row, Field, Button, Sheet, useTheme, useLayout, SelectRow, SectionHeader, ListRow } from '../components/ui';
+import { T, Card, Row, Field, Button, Sheet, useTheme, useLayout, SelectRow, SectionHeader } from '../components/ui';
 import { useStore, migrate, useFontScaleMode, useFontScaleSetter } from '../lib/store';
-import { openExternalUrl } from '../lib/security/urls';
 import { parseBackupText } from '../lib/security/backup';
 import { APP_THEMES, DEFAULT_THEME_ID, normalizeThemeId, type AppThemeId } from '../lib/theme';
 import { deleteProfilePhoto, pickProfilePhoto, PHOTO_PERMISSION_MESSAGE } from '../lib/avatars';
@@ -17,16 +16,11 @@ import { syncAlarms, alarmPermissionStatus, scheduledAlarmCount, alarmsSupported
 import { dailyReminderSummaryFa, GREET_MORNING, GREET_EVENING } from '../lib/dailyReminders';
 import { ensurePermission, notificationsSupported } from '../lib/notify';
 import { toFa } from '../lib/persian';
-// نسخه از «مرجع واحد» خوانده می‌شود تا دیگر عدد قدیمی در تنظیمات دیده نشود
-import { APP_VERSION } from '../lib/updates';
 import { useUndo } from '../components/kit/snackbar';
 import { exportTransferFile, parseTransferFile, pickTransferFile, restoreTransferMedia, transferErrorMessage } from '../lib/dataTransferIO';
 import type { DataTransferFormat } from '../lib/dataTransferRules';
 import { countImportedRecords, mergeImportedData, sectionMeta, type TransferParseResult } from '../lib/dataTransferCore';
 
-// نشانی شبکه‌های اجتماعی از «مرجع واحد» lib/social.ts خوانده می‌شود
-const APP_URL = 'https://farayand-three.vercel.app/';
-const PRIVACY_URL = `${APP_URL}privacy.html`;
 
 
 import { useTourTarget } from '../components/tour/registry';
@@ -316,7 +310,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header title="تنظیمات و پشتیبانی" subtitle="ظاهر، تقویم، اعلان‌ها، پشتیبان‌گیری و حریم خصوصی" onBack={onBack} />
+      <Header title="تنظیمات و پشتیبانی" subtitle="ظاهر، تقویم، اعلان‌ها و پشتیبان‌گیری" onBack={onBack} />
       <ScrollView ref={settingsScrollRef} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <SectionTitle t="ظاهر برنامه و اندازهٔ متن" />
         <Card style={{ padding: 6, marginBottom: 10 }}>
@@ -477,24 +471,6 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
           {!!transferMsg && <T size={11} color={theme.primary} style={{ marginTop: 9, lineHeight: 20 }}>{transferMsg}</T>}
         </Card>
 
-        <SectionHeader icon="shield-checkmark-outline" title="حریم خصوصی" subtitle="سیاست حریم خصوصی فرایند ارزشیابی" />
-        <ListRow
-          icon="document-text-outline"
-          iconColor={theme.success}
-          title="سیاست حریم خصوصی"
-          subtitle="متن کامل سیاست حریم خصوصی و راه‌های تماس"
-          onPress={() => openExternalUrl(PRIVACY_URL, false)}
-          right={<Ionicons name="chevron-back" size={20} color={theme.muted} />}
-          style={{ marginBottom: 8 }}
-        />
-
-        <View style={{ alignItems: 'center', marginTop: 24 }}>
-          <Image source={require('../assets/icon-256.png')} style={{ width: 64, height: 64, borderRadius: 14, marginBottom: 10 }} accessibilityLabel="لوگوی فرایند ارزشیابی" />
-          <T size={13} weight="700" color={theme.muted}>فرایند ارزشیابی</T>
-          <T size={12} color={theme.muted}>فرایند ارزشیابی • دستیار هوشمند معلمان ایران • نسخه {toFa(APP_VERSION)}</T>
-          <T size={12} weight="700" color={theme.subtext} style={{ marginTop: 6 }}>طراحی و توسعه: حمید عزیزی</T>
-          <T size={12} color={theme.muted} style={{ marginTop: 3 }}>© تمامی حقوق محفوظ است</T>
-        </View>
       </ScrollView>
 
       <Sheet visible={confirmSample} onClose={() => setConfirmSample(false)} title="پاک کردن داده‌های نمونه">
