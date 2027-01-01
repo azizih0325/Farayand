@@ -31,7 +31,7 @@ const FEATURES: { icon: string; title: string; note: string }[] = [
   { icon: 'business-outline', title: 'سال تحصیلی و مدرسه', note: 'سال تحصیلی فعال و اطلاعات مدرسه، مدیر و معلم' },
 ];
 
-const HIGHLIGHTS = ['کاملاً آفلاین', 'بدون نیاز به ثبت‌نام', 'فارسی و راست‌به‌چپ', 'داده روی دستگاه خودت'];
+const HIGHLIGHTS = ['بدون نیاز به ثبت‌نام', 'فارسی و راست‌به‌چپ', 'داده روی دستگاه خودت', 'دستیار هوشمند آنلاین'];
 
 /** درباره ما — برنامه، امکانات و توسعه‌دهنده */
 export function About({ onBack }: { onBack: () => void }) {
@@ -53,7 +53,7 @@ export function About({ onBack }: { onBack: () => void }) {
         {/* معرفی کوتاه */}
         <Card style={{ marginTop: 14, paddingVertical: 14 }}>
           <T size={13} color={theme.subtext} style={{ lineHeight: 24, textAlign: 'right' }}>
-            {`${APP_NAME} دستیار روزمرهٔ معلم است: ارزشیابی توصیفی، حضور و غیاب، تکالیف، طرح درس و آزمون، کارنامه و گزارش — همه روی همین دستگاه و بدون نیاز به اینترنت.`}
+            {`${APP_NAME} دستیار روزمرهٔ معلم است: ارزشیابی توصیفی، حضور و غیاب، تکالیف، طرح درس و آزمون، کارنامه و گزارش — روی همین دستگاه؛ فقط دستیار هوشمند به اینترنت نیاز دارد.`}
           </T>
           <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7, marginTop: 11 }}>
             {HIGHLIGHTS.map((h) => (

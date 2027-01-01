@@ -378,13 +378,14 @@ function Shell() {
           </View>
           </View>
         )}
-        {/* دکمهٔ سریع «ثبت ارزشیابی» — پایین سمت چپ، در همهٔ صفحه‌ها
-            (در خودِ صفحهٔ «ثبت ارزشیابی» که همان‌جاییم، تکرار نمی‌شود) */}
-        {!(stack.length > 0 && stack[stack.length - 1].name === 'GradeBook') && (
+        {/* دکمهٔ سریع «ثبت ارزشیابی» — فقط در پنج صفحهٔ اصلی (خانه، کلاس‌ها، ابزارها،
+            دستیار، بیشتر). در صفحه‌های داخلی نمایش داده نمی‌شود تا با دکمهٔ «+» خودِ
+            آن صفحه‌ها (مثل افزودن دانش‌آموز) روی هم نیفتد. */}
+        {stack.length === 0 && keyboardHeight === 0 && (
           <FAB
             label="ثبت ارزشیابی"
             icon="add"
-            bottom={(insets.bottom || 8) + (stack.length === 0 && !isDesktop && keyboardHeight === 0 ? 78 : 26)}
+            bottom={(insets.bottom || 8) + (isDesktop ? 26 : 78)}
             onPress={() => { haptics('light'); navigate('GradeBook'); }}
           />
         )}

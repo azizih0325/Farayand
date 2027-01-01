@@ -1471,6 +1471,10 @@ test('درباره ما: امکانات برنامه، توسعه‌دهنده �
   assert.ok(src.includes('FEATURES') && src.includes('امکانات برنامه'), 'بخش امکانات برنامه نیست');
   assert.ok(src.includes('ارزشیابی توصیفی') && src.includes('سوابق و کارنامه'), 'امکانات کلیدی معرفی نشده‌اند');
   assert.ok(src.includes('توسعه‌دهنده'), 'بخش توسعه‌دهنده نیست');
+  // به‌دستور کاربر: «کاملاً آفلاین» حذف شد چون دستیار هوشمند اینترنتی است
+  assert.ok(!src.includes('کاملاً آفلاین'), 'عبارت «کاملاً آفلاین» باید حذف شده باشد');
+  assert.ok(!src.includes('بدون نیاز به اینترنت'), 'عبارت «بدون نیاز به اینترنت» باید حذف شده باشد');
+  assert.ok(src.includes('دستیار هوشمند'), 'به دستیار آنلاین اشاره نشده است');
   assert.ok(src.includes("require('../../assets/icon-256.png')"), 'نشان برنامه نیست');
   // به‌دستور کاربر: عکس توسعه‌دهنده، جملهٔ مدارک تحصیلی و بخش راه‌های ارتباطی کامل حذف شدند
   assert.ok(!src.includes('avatar.png'), 'عکس توسعه‌دهنده باید حذف شده باشد');
@@ -5685,37 +5689,36 @@ test('سال تحصیلی: ثبت اطلاعات مدرسه، مدیر و معل
   for (const file of ['App.tsx', 'lib/router.ts', 'lib/lazyScreens.tsx', 'lib/lazyScreens.web.tsx', 'components/Drawer.tsx']) {
     assert.ok(readFileSync(file, 'utf8').includes('SchoolYear'), `${file}: صفحهٔ سال تحصیلی وصل نشده است`);
   }
-  // دکمهٔ سریع «+» در App (بیرون از switch صفحه‌ها → در همهٔ صفحه‌ها دیده می‌شود)
+  // دکمهٔ سریع «+» فقط در پنج صفحهٔ اصلی (stack خالی)؛ در صفحه‌های داخلی پنهان است
   const app = readFileSync('App.tsx', 'utf8');
   assert.ok(app.includes('<FAB') && app.includes('label="ثبت ارزشیابی"'), 'دکمهٔ سریع ثبت ارزشیابی در ریشهٔ برنامه نیست');
   assert.ok(app.includes("navigate('GradeBook')"), 'دکمهٔ سریع به صفحهٔ ثبت ارزشیابی نمی‌رود');
+  assert.ok(app.includes('{stack.length === 0 && keyboardHeight === 0 && ('), 'دکمهٔ سریع باید فقط در صفحه‌های اصلی نمایش داده شود');
+  assert.ok(!/GradeBook'\)\s*&&\s*\(/.test(app), 'شرط قدیمی نمایش دکمه در صفحه‌های داخلی مانده است');
   // FAB در سمت چپ (الگوی موجود پروژه)
   const controls = readFileSync('components/kit/controls.tsx', 'utf8');
   assert.ok(/left:\s*fabLeft/.test(controls), 'دکمهٔ شناور باید سمت چپ باشد');
 });
 
-test('هدر: همبرگری همیشه سمت راست است؛ در صفحه‌های داخلی (دارای بازگشت) جای بازگشت عوض می‌شود', () => {
+test('هدر: همبرگری در همهٔ صفحه‌ها (تب‌های اصلی و داخلی، از جمله بیشتر) سمت راست است', () => {
   const header = readFileSync('components/Header.tsx', 'utf8');
   assert.ok(!header.includes('help-circle-outline'), 'آیکون علامت سؤال باید حذف شده باشد');
-  // خانه: منو فرزند اول Row است (Row با row-reverse → راست‌ترین)
-  const homeBlock = header.slice(header.indexOf('{showMenuRight ? ('), header.indexOf(') : innerPage ? ('));
-  assert.ok(homeBlock.includes('{menuButton}'), 'دکمهٔ منو در چیدمان خانه نیست');
-  assert.ok(homeBlock.indexOf('{menuButton}') < homeBlock.indexOf('{titleBlock}'), 'در خانه منو باید پیش از عنوان (راست‌تر) باشد');
-  // تب‌های اصلی (کلاس‌ها، ابزارها، دستیار، بیشتر): بدون بازگشت → همبرگری هم راست می‌ماند
-  const tabBlock = header.slice(header.indexOf('/* تب‌های اصلی'), header.lastIndexOf('</Row>'));
-  assert.ok(tabBlock.includes('{menuButton}'), 'در تب‌های اصلی دکمهٔ منو نیست');
-  assert.ok(tabBlock.indexOf('{menuButton}') < tabBlock.indexOf('{titleBlock}'), 'در تب‌های اصلی منو باید سمت راست باشد');
-  assert.ok(tabBlock.indexOf('{menuButton}') < tabBlock.indexOf('{searchButton}'), 'در تب‌های اصلی منو باید پیش از جست‌وجو (راست‌تر) باشد');
-  // صفحه‌های داخلی: بازگشت راست‌ترین و منو در سمت چپ
-  const backBlock = header.slice(header.indexOf(') : innerPage ? ('), header.indexOf('/* تب‌های اصلی'));
-  assert.ok(backBlock.indexOf('{backButton}') < backBlock.indexOf('{menuButton}'), 'در صفحه‌های داخلی منو باید سمت چپ باشد');
-  // شرط: منو در هر صفحه‌ای که بازگشت ندارد راست می‌نشیند
-  assert.ok(header.includes('const showMenuRight = !!menuRight || !onBack;'), 'شرط راست‌نشستن همبرگری درست نیست');
-  // صفحه‌ها: تب‌های اصلی هیچ‌کدام onBack نمی‌فرستند (پس منو راست می‌ماند)
+  // در هر دو چیدمان، منو فرزند اول Row است (Row با row-reverse → راست‌ترین)
+  const innerBlock = header.slice(header.indexOf('{innerPage ? ('), header.indexOf(') : ('));
+  const mainBlock = header.slice(header.indexOf(') : ('), header.lastIndexOf('</Row>'));
+  assert.ok(innerBlock.includes('{menuButton}'), 'در صفحه‌های داخلی دکمهٔ منو نیست');
+  assert.ok(mainBlock.includes('{menuButton}'), 'در صفحه‌های اصلی دکمهٔ منو نیست');
+  assert.ok(innerBlock.indexOf('{menuButton}') < innerBlock.indexOf('{titleBlock}'), 'در صفحه‌های داخلی منو باید راست‌تر از عنوان باشد');
+  assert.ok(mainBlock.indexOf('{menuButton}') < mainBlock.indexOf('{titleBlock}'), 'در صفحه‌های اصلی منو باید راست‌تر از عنوان باشد');
+  // بازگشت در صفحه‌های داخلی سمت چپ می‌نشیند (پس از جست‌وجو)
+  assert.ok(innerBlock.indexOf('{backButton}') > innerBlock.indexOf('{searchButton}'), 'بازگشت باید سمت چپ باشد');
+  // منو در هیچ حالتی در سمت چپ نیست
+  assert.ok(!/\{searchButton\}\s*\{menuButton\}/.test(header), 'منو نباید پس از جست‌وجو (سمت چپ) بیاید');
+  // تب‌های اصلی onBack نمی‌فرستند، پس چیدمان اصلی را می‌گیرند
   for (const f of ['screens/teacher/MyClass.tsx', 'screens/teacher/EdTools.tsx', 'screens/teacher/AiAssistant.tsx', 'screens/teacher/MoreTeacher.tsx']) {
     const src = readFileSync(f, 'utf8');
     const headerTag = src.slice(src.indexOf('<Header'), src.indexOf('/>', src.indexOf('<Header')) + 2);
-    assert.ok(!/\bonBack=/.test(headerTag), `${f}: تب اصلی نباید onBack داشته باشد وگرنه منو به چپ می‌رود`);
+    assert.ok(!/\bonBack=/.test(headerTag), `${f}: تب اصلی نباید onBack داشته باشد`);
   }
 });
 
