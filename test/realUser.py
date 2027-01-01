@@ -392,16 +392,16 @@ def test_attendance(page: Page):
     return "ثبت گروهی حاضر + ماندگاری"
 
 
-@check("PWA سالم است: مانیفست، سرویس‌ورکر و سیاست حریم خصوصی")
+@check("PWA سالم است: مانیفست و سرویس‌ورکر")
 def test_pwa(page: Page):
-    for path in ("/manifest.webmanifest", "/sw.js", "/privacy.html"):
+    for path in ("/manifest.webmanifest", "/sw.js"):
         resp = page.request.get(BASE_URL + path)
         assert resp.status == 200, f"{path} پاسخ {resp.status} داد"
     manifest = page.request.get(BASE_URL + "/manifest.webmanifest").json()
     assert "معلم‌یار" in manifest.get("name", ""), "نام مانیفست درست نیست"
     assert manifest.get("theme_color", "").upper() == "#4F7B7E", f"رنگ تم مانیفست: {manifest.get('theme_color')}"
     assert manifest.get("display") in ("standalone", "fullscreen"), "حالت نمایش مانیفست standalone نیست"
-    return "manifest+sw+privacy و رنگ تم"
+    return "manifest+sw و رنگ تم"
 
 
 @check("سخت‌سازی API: ورودی نامعتبر با پیام فارسی و کد درست رد می‌شود")

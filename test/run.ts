@@ -1592,28 +1592,34 @@ test('مجوزهای اندروید کمینه و بدون مجوز پرخطر �
   }
 });
 
-test('سیاست حریم خصوصی وجود دارد و در بیلد وب کپی می‌شود', () => {
-  const privacy = readFileSync('web/privacy.html', 'utf8');
-  assert.ok(privacy.includes('سیاست حریم خصوصی'), 'عنوان صفحه پیدا نشد');
-  assert.ok(privacy.includes('farayand-three.vercel.app/privacy.html'), 'نشانی صفحه در متن نیست');
-  // باید همهٔ موارد الزامی فروشگاه را پوشش دهد
-  for (const k of ['دسترسی', 'حذف', 'تماس', 'دانش‌آموزان', 'با ما']) {
-    assert.ok(privacy.includes(k), `بخش «${k}» در سیاست حریم خصوصی نیست`);
-  }
-  assert.ok(privacy.includes('instagram.com/barnameh0325') && privacy.includes('t.me/farayand_edu'), 'راه‌های تماس در سیاست نیست');
+test('سیاست حریم خصوصی کامل حذف شد: نه فایلی، نه کپی در بیلد، نه ردیفی در تنظیمات', () => {
+  // به‌دستور کاربر، صفحهٔ ایستای web/privacy.html هم رفت (پیش‌تر فقط از تنظیمات حذف شده بود).
+  assert.ok(!existsSync('web/privacy.html'), 'فایل web/privacy.html باید حذف شده باشد');
   const inject = readFileSync('inject-offline.sh', 'utf8');
-  assert.ok(inject.includes('$SRC"/*.html'), 'inject-offline باید صفحه‌های ایستا را کپی کند');
-  assert.ok(inject.includes('privacy.html'), 'privacy.html در سلامت‌سنجی بیلد نیست');
-  // به‌دستور کاربر، ردیف «سیاست حریم خصوصی» و کل بخش حریم خصوصی از صفحهٔ تنظیمات
-  // حذف شد؛ صفحهٔ ایستای web/privacy.html برای ارائه به فروشگاه دست‌نخورده مانده است.
+  assert.ok(!inject.includes('privacy.html'), 'سلامت‌سنجی بیلد نباید privacy.html را بخواهد');
+  // حلقهٔ کپی صفحه‌های ایستا فقط وقتی چیزی باشد عمل می‌کند (نباید بیلد را بشکند)
+  assert.ok(inject.includes('if ls "$SRC"/*.html >/dev/null 2>&1; then'), 'کپی صفحه‌های ایستا باید شرطی باشد');
   const settingsSrc = readFileSync('screens/Settings.tsx', 'utf8');
-  assert.ok(!settingsSrc.includes('سیاست حریم خصوصی'), 'ردیف سیاست حریم خصوصی باید از تنظیمات حذف شده باشد');
+  assert.ok(!settingsSrc.includes('سیاست حریم خصوصی'), 'ردیف سیاست حریم خصوصی نباید در تنظیمات باشد');
+  assert.ok(!settingsSrc.includes('حریم خصوصی'), 'هیچ اشاره‌ای به حریم خصوصی نباید در تنظیمات بماند');
+  // هیچ کد برنامه‌ای نباید به نشانی privacy.html اشاره کند
+  const codeFiles: string[] = ['App.tsx', 'index.tsx'];
+  for (const root of ['lib', 'screens', 'components']) {
+    for (const f of readdirSync(root, { recursive: true }) as any[]) {
+      const str = String(f);
+      if (/\.(tsx?|jsx?)$/.test(str)) codeFiles.push(`${root}/${str}`);
+    }
+  }
+  for (const f of codeFiles) {
+    const src = readFileSync(f, 'utf8');
+    assert.ok(!src.includes('privacy.html'), `${f} هنوز به privacy.html اشاره می‌کند`);
+  }
 });
 
-test('بستهٔ انتشار مستقیم: اسکریپت‌ها و سیاست حریم خصوصی سالم‌اند', () => {
+test('بستهٔ انتشار مستقیم: اسکریپت‌ها سالم‌اند (سیاست حریم خصوصی حذف شده)', () => {
   // دارایی‌های تصویری/متنی فروشگاه از مخزن سبک حذف شده‌اند؛
   // آنچه باید در مخزن بماند و اپ به آن تکیه دارد:
-  for (const f of ['scripts/setup-android.sh', 'web/privacy.html', 'app.json']) {
+  for (const f of ['scripts/setup-android.sh', 'app.json']) {
     assert.ok(existsSync(f), `فایل لازم برای انتشار نیست: ${f}`);
   }
 
@@ -1622,9 +1628,8 @@ test('بستهٔ انتشار مستقیم: اسکریپت‌ها و سیاست 
   assert.ok(setup.includes('ndk;27.1.12297006'), 'نسخهٔ NDK باید با پروژه هم‌گام باشد');
   assert.ok(setup.includes('platforms;android-36'), 'پلتفرم باید با compileSdk هم‌گام باشد');
 
-  // سیاست حریم خصوصی باید قابل ارائه باشد
-  const privacy = readFileSync('web/privacy.html', 'utf8');
-  for (const k of ['حریم خصوصی', 'فرایند ارزشیابی']) assert.ok(privacy.includes(k), `سیاست حریم خصوصی «${k}» را ندارد`);
+  // سیاست حریم خصوصی به‌دستور کاربر کامل حذف شد (نه در برنامه، نه در web/)
+  assert.ok(!existsSync('web/privacy.html'), 'سیاست حریم خصوصی نباید باقی بماند');
 });
 
 /* --------------------- فرایند ارزشیابی: طبقه‌بندی، دستیار، میز کار --------------------- */
@@ -5867,8 +5872,8 @@ test('تنظیمات: بخش حریم خصوصی با متن‌ها، پابرگ
   assert.ok(!src.includes('icon-256.png'), 'لوگوی پابرگ تنظیمات باید حذف شده باشد');
   // سربرگ هم دیگر به حریم خصوصی اشاره نمی‌کند
   assert.ok(src.includes('subtitle="ظاهر، تقویم، اعلان‌ها و پشتیبان‌گیری"'), 'زیرنویس سربرگ تنظیمات به‌روز نشده');
-  // صفحهٔ ایستای سیاست برای فروشگاه دست‌نخورده می‌ماند
-  assert.ok(existsSync('web/privacy.html'), 'صفحهٔ ایستای سیاست حریم خصوصی باید بماند');
+  // صفحهٔ ایستای سیاست هم به‌دستور کاربر کامل حذف شد
+  assert.ok(!existsSync('web/privacy.html'), 'فایل web/privacy.html باید حذف شده باشد');
 });
 
 test('تب ابزارهای آموزشی: هفت ابزار خواسته‌شده حذف شدند و سه ابزار باقی‌مانده سالم‌اند', () => {
