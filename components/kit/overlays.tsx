@@ -5,6 +5,7 @@
  */
 import React from 'react';
 import { View, Pressable, ScrollView, Modal, KeyboardAvoidingView, StyleSheet, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { R } from '../../lib/theme';
 import { useTheme } from './hooks';
@@ -19,8 +20,12 @@ export function Sheet({ visible, onClose, title, children, footer }: {
   footer?: React.ReactNode;
 }) {
   const theme = useTheme();
+  // به‌دستور کاربر: پایین صفحه باید تمام‌صفحه و همرنگ برنامه باشد؛ پس شیت هم
+  // تا پایین‌ترین نقطهٔ صفحه می‌رود (statusBarTranslucent) و دکمه‌هایش بالای نوار
+  // ناوبری سیستم می‌مانند تا پشت آن پنهان نشوند.
+  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} accessibilityLabel={title}>
+    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose} accessibilityLabel={title}>
       <KeyboardAvoidingView
         style={{ flex: 1, zIndex: 9999 }}
         behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
@@ -43,12 +48,12 @@ export function Sheet({ visible, onClose, title, children, footer }: {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             automaticallyAdjustKeyboardInsets
-            contentContainerStyle={{ padding: 20, paddingBottom: footer ? 20 : 44 }}
+            contentContainerStyle={{ padding: 20, paddingBottom: footer ? 20 : (insets.bottom || 0) + 44 }}
           >
             {children}
           </ScrollView>
           {footer ? (
-            <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, backgroundColor: theme.bg }}>
+            <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: (insets.bottom || 0) + 20, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, backgroundColor: theme.bg }}>
               {footer}
             </View>
           ) : null}

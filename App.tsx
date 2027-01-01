@@ -43,6 +43,8 @@ import { AlarmWatcher } from './components/AlarmWatcher';
 import { UpdateNotice } from './components/UpdateNotice';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { describeStorageError } from './lib/storage';
+import { useThemeValue } from './lib/store/provider';
+import { setBackgroundColorAsync } from 'expo-system-ui';
 import { hydrateKeyStore } from './lib/teacher/keyStore';
 
 /**
@@ -103,6 +105,32 @@ function TabItem({ index, item, active, theme, onPress, onTabKey }: { index: num
       </Animated.View>
     </Pressable>
   );
+}
+
+/**
+ * پل تم با پنجرهٔ سیستم.
+ *
+ * به‌دستور کاربر: «همان‌طور که بالای صفحه تمام‌صفحه است، پایین هم آن‌طور باشد».
+ * ریشهٔ پنجره شفاف است (statusBarColor و navigationBarColor هر دو transparent)،
+ * پس اگر زمینهٔ ریشه رنگ نداشته باشد، پایین صفحه یک نوار سفیدِ سیستم می‌ماند که
+ * روی محتوا (مثلاً دکمهٔ +) می‌افتد. اینجا زمینهٔ ریشه با رنگ تمِ فعال پر می‌شود
+ * تا پایین صفحه هم مثل بالای آن، تمام‌صفحه و همرنگ برنامه باشد.
+ */
+function ThemeBridge({ children }: { children: React.ReactNode }) {
+  const theme = useThemeValue();
+  useEffect(() => {
+    // وب: پنجرهٔ سیستم نداریم؛ فقط زمینهٔ سند را هم‌رنگ برنامه می‌کنیم
+    if (Platform.OS !== 'web') {
+      void setBackgroundColorAsync(theme.bg).catch(() => undefined);
+    }
+    // iOS: رنگ آیکون‌های نوار وضعیت/خانه با روشن یا تیره بودن تم هم‌گام شود
+    // (در اندروید همین کار را values/styles.xml و values-night/styles.xml می‌کنند)
+    if (Platform.OS === 'ios' && (StatusBar as any)?.setBarStyle) {
+      try { (StatusBar as any).setBarStyle(theme.dark ? 'light-content' : 'dark-content', true); } catch { /* بی‌اهمیت */ }
+    }
+  }, [theme.bg, theme.dark]);
+  // ریشه: رنگ تم + ناحیهٔ ایمن پایین برای صفحه‌های بدون اسکرول
+  return <View style={{ flex: 1, backgroundColor: theme.bg }}>{children}</View>;
 }
 
 function Shell() {
@@ -308,6 +336,11 @@ function Shell() {
       openAbout: () => setAboutOpen(true),
     }}>
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        {/* به‌دستور کاربر: زمینهٔ همرنگ در پایین‌ترین ناحیه (پشت نوار ناوبری سیستم)
+            تا هیچ نوار سفیدی زیر برنامه نماند — پایین صفحه هم مثل بالای آن تمام‌صفحه است. */}
+        {insets.bottom > 0 && (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom, backgroundColor: theme.bg }} />
+        )}
         <StatusBar style={theme.dark ? 'light' : 'dark'} />
         {/* معادل adjustResize برای اندروید ۱۵ (edge-to-edge) */}
         <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
@@ -548,7 +581,9 @@ export default function App() {
           <SafeAreaProvider>
             <StoreProvider>
               <ErrorBoundary>
-                <Shell />
+                <ThemeBridge>
+                  <Shell />
+                </ThemeBridge>
               </ErrorBoundary>
             </StoreProvider>
           </SafeAreaProvider>

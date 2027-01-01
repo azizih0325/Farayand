@@ -6106,3 +6106,46 @@ test('کادر سفید پایین صفحه که محتوا را می‌پوشا
   const whiteBottom = [...app.matchAll(/backgroundColor: theme\.tabBar/g)].length;
   assert.ok(whiteBottom >= 1 && whiteBottom <= 2, 'پس‌زمینهٔ سفید پایین صفحه بیش از نوار تب است');
 });
+
+/* ------------------------------------------------------------------ */
+/* پایین صفحه تمام‌صفحه و همرنگ برنامه (نه نوار سفید سیستم)            */
+/* ------------------------------------------------------------------ */
+
+test('پایین صفحه هم مثل بالا تمام‌صفحه است: زمینهٔ تم تا پایین‌ترین نقطه', () => {
+  const app = readFileSync('App.tsx', 'utf8');
+  // ۱) زمینهٔ پنجره با رنگ تم پر می‌شود (expo-system-ui) تا زیر نوار سیستم سفید نماند
+  assert.ok(app.includes("import { setBackgroundColorAsync } from 'expo-system-ui';"), 'زمینهٔ ریشه با رنگ تم تنظیم نمی‌شود');
+  assert.ok(app.includes('setBackgroundColorAsync(theme.bg)'), 'رنگ تم به زمینهٔ پنجره داده نمی‌شود');
+  assert.ok(app.includes('function ThemeBridge'), 'پل تم با پنجرهٔ سیستم وجود ندارد');
+  assert.ok(app.includes('<ThemeBridge>') && app.includes('</ThemeBridge>'), 'ThemeBridge دور برنامه استفاده نشده');
+  // ۲) نوار همرنگ پایین صفحه (پشت نوار ناوبری سیستم)
+  assert.ok(/position: 'absolute', left: 0, right: 0, bottom: 0, height: insets\.bottom, backgroundColor: theme\.bg/.test(app),
+    'نوار همرنگ پایین صفحه در App نیست');
+  assert.ok(/position: 'absolute', left: 0, right: 0, bottom: 0, height: insets\.bottom, backgroundColor: theme\.bg/.test(readFileSync('screens/Settings.tsx', 'utf8')),
+    'نوار همرنگ پایین صفحه در تنظیمات نیست');
+  // ۳) دکمهٔ شناور بالای ناحیهٔ ایمن می‌نشیند (روی نوار سیستم نمی‌افتد)
+  const controls = readFileSync('components/kit/controls.tsx', 'utf8');
+  assert.ok(controls.includes('bottom: bottom + (insets?.bottom || 0)'), 'دکمهٔ شناور ناحیهٔ ایمن پایین را حساب نمی‌کند');
+  assert.ok(controls.includes("from 'react-native-safe-area-context'"), 'FAB ناحیهٔ ایمن را نمی‌خواند');
+});
+
+test('اندروید: هر دو نوار سیستم شفاف‌اند و پردهٔ روشن/تیرهٔ سیستم خاموش است', () => {
+  const light = readFileSync('android/app/src/main/res/values/styles.xml', 'utf8');
+  const night = readFileSync('android/app/src/main/res/values-night/styles.xml', 'utf8');
+  for (const [name, src, lightFlag, navFlag] of [['روشن', light, 'true', 'true'], ['شب', night, 'false', 'false']] as const) {
+    assert.ok(src.includes('<item name="android:statusBarColor">@android:color/transparent</item>'), `${name}: نوار وضعیت شفاف نیست`);
+    assert.ok(src.includes('<item name="android:navigationBarColor">@android:color/transparent</item>'), `${name}: نوار ناوبری شفاف نیست`);
+    assert.ok(src.includes('<item name="android:enforceNavigationBarContrast" tools:targetApi="q">false</item>'), `${name}: پردهٔ نیمه‌شفاف سیستم خاموش نشده`);
+    assert.ok(src.includes('<item name="android:windowTranslucentNavigation">false</item>'), `${name}: پنجره نباید نیمه‌شفاف باشد`);
+    assert.ok(src.includes(`<item name="android:windowLightStatusBar">${lightFlag}</item>`), `${name}: رنگ آیکون نوار وضعیت درست نیست`);
+    assert.ok(src.includes(`<item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">${navFlag}</item>`), `${name}: رنگ آیکون نوار ناوبری درست نیست`);
+    assert.ok(src.includes('<item name="android:windowDrawsSystemBarBackgrounds">true</item>'), `${name}: زمینهٔ نوارها را سیستم باید بکشد`);
+  }
+});
+
+test('شیت‌ها تا پایین‌ترین نقطهٔ صفحه می‌روند و دکمه‌هایشان پشت نوار سیستم پنهان نمی‌شود', () => {
+  const sheet = readFileSync('components/kit/overlays.tsx', 'utf8');
+  assert.ok(sheet.includes('statusBarTranslucent'), 'شیت باید تمام‌صفحه (زیر نوار وضعیت) باشد');
+  assert.ok(sheet.includes('paddingBottom: (insets.bottom || 0) + 20'), 'دکمه‌های پایین شیت باید بالای ناحیهٔ ایمن بنشینند');
+  assert.ok(sheet.includes('paddingBottom: footer ? 20 : (insets.bottom || 0) + 44'), 'انتهای محتوای شیت باید ناحیهٔ ایمن را حساب کند');
+});

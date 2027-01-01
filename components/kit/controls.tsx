@@ -5,6 +5,7 @@
  */
 import React from 'react';
 import { View, Pressable, TextInput, ScrollView, Modal, StyleSheet, Animated, Platform, ViewStyle, StyleProp } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { R, primaryGradient, contrastSafeColor } from '../../lib/theme';
@@ -124,6 +125,12 @@ export function Field({ label, value, onChangeText, placeholder, multiline, keyb
 export function FAB({ onPress, icon = 'add', bottom = 24, label = 'افزودن', innerRef }: { onPress: () => void; icon?: any; bottom?: number; label?: string; /** هدف نورافکن راهنما */ innerRef?: any }) {
   const theme = useTheme();
   const { fabLeft } = useLayout();
+  /**
+   * ناحیهٔ ایمن پایین دستگاه (نوار ناوبری اندروید / نوار خانهٔ iOS).
+   * به‌دستور کاربر: پس‌زمینهٔ پایین صفحه هم مثل بالای آن تمام‌صفحه و همرنگ برنامه
+   * است؛ پس دکمهٔ شناور باید بالای آن ناحیه بنشیند تا روی نوار سیستم نیفتد.
+   */
+  const insets = useSafeAreaInsets();
   const scale = React.useRef(new Animated.Value(1)).current;
   const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: Platform.OS !== 'web', speed: 30, bounciness: 8 }).start();
   const SIZE = 58;
@@ -134,7 +141,7 @@ export function FAB({ onPress, icon = 'add', bottom = 24, label = 'افزودن'
       collapsable={false}
       style={{
         position: 'absolute',
-        bottom,
+        bottom: bottom + (insets?.bottom || 0),
         left: fabLeft,
         width: SIZE,
         height: SIZE,

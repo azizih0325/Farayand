@@ -276,7 +276,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="تنظیمات و پشتیبانی" subtitle="ظاهر، تقویم، اعلان‌ها و پشتیبان‌گیری" onBack={onBack} />
-      <ScrollView ref={settingsScrollRef} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+      <ScrollView ref={settingsScrollRef} style={{ backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, paddingBottom: (insets.bottom || 0) + 40, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <SectionTitle t="ظاهر برنامه و اندازهٔ متن" />
         <Card style={{ padding: 6, marginBottom: 10 }}>
           <Row gap={6}>
@@ -436,6 +436,12 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
         </Card>
 
       </ScrollView>
+
+      {/* به‌دستور کاربر: زمینهٔ همرنگ در پایین‌ترین ناحیه تا نوار ناوبری سیستم هم
+          مثل بالای صفحه تمام‌صفحه و همرنگ برنامه باشد (نه سفید). */}
+      {insets.bottom > 0 && (
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom, backgroundColor: theme.bg }} />
+      )}
 
       <Sheet visible={confirmSample} onClose={() => setConfirmSample(false)} title="پاک کردن داده‌های نمونه">
         <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 10, backgroundColor: theme.primarySoft, borderRadius: 14, padding: 12, marginBottom: 12 }}>
