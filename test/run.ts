@@ -59,7 +59,7 @@ import { transferFormatFromName } from '../lib/dataTransferRules';
 import { joinAudioDataUri, splitAudioDataUri } from '../lib/dataTransferMediaCore';
 import { stageOfGrade, defaultGradeKind, subjectsForGrade, filterResources, SAMPLE_RESOURCES } from '../lib/teacher/taxonomy';
 import { generateTeacherAI, detectMode, parseRequest, countFrom, normDigits, describeMeta } from '../lib/teacher/aiLocal';
-import { askRemoteAI, askGeminiAI, askGroqAI, askTeacherAI, AI_SYSTEM_PROMPT, parseSseData, GROQ_MODEL_PREFERENCE } from '../lib/teacher/aiRemote';
+import { askRemoteAI, askGeminiAI, askGroqAI, askTeacherAI, AI_SYSTEM_PROMPT, parseSseData, GROQ_MODEL_PREFERENCE, extraBase } from '../lib/teacher/aiRemote';
 import { keylessAttempts, describeKeylessFailure, extractCloudflareText, KEYLESS_MODEL } from '../lib/teacher/keyless';
 import { EXTRA_PROVIDERS } from '../lib/teacher/extraProviders';
 import { cloudflareAccount, CF_CHAT_MODELS } from '../lib/teacher/cloudflareAi';
@@ -68,6 +68,7 @@ import {
   addGeminiKey, removeGeminiKey, getGeminiKeys, geminiKeyPool, keyTail,
   markGeminiKeyLimit, markGeminiKeyBad, resetGeminiKeyStates, isGeminiKeyEligible, geminiKeyState,
 } from '../lib/teacher/aiKey';
+import { looksLikeExtraKey } from '../lib/teacher/aiKey';
 import {
   addGroqKey, getGroqKeys, clearGroqKeys, looksLikeGroqKey,
   markGroqKeyLimit, markGroqKeyBad, resetGroqKeyStates, isGroqKeyEligible, groqKeyState,
@@ -116,7 +117,7 @@ import {
 import { detectAiCard, cardToMarkdown, cardToPrintHtml } from '../lib/teacher/cards';
 import { shouldUseDirectInternet, directEngineOrder, DIRECT_NOTE_FA } from '../lib/teacher/netFallback';
 import { askAI } from '../lib/teacher/aiClient';
-import { engineHealthRows, healthSummary, describeAnswerPath } from '../lib/teacher/engineHealth';
+import { engineHealthRows, healthSummary, describeAnswerPath, PAID_ENGINES, ENGINE_ORDER } from '../lib/teacher/engineHealth';
 import { hasPersonalKeys } from '../lib/teacher/directInternet';
 
 type Test = { name: string; fn: () => void | Promise<void> };
@@ -6583,4 +6584,43 @@ test('راهنمای deploy با کد هم‌گام است (نام پروژه، 
   const rl = readFileSync('server/ai/rateLimit.ts', 'utf8');
   assert.ok(rl.includes('سقف روزانهٔ این شبکه (همهٔ دستگاه‌های یک اینترنت) پر شد'), 'پیام سقف شبکه با راهنما هم‌گام نیست');
   assert.ok(rl.includes('سقف روزانهٔ این دستگاه پر شد'), 'پیام سقف دستگاه با راهنما هم‌گام نیست');
+});
+
+/* ------------------------- ارائه‌دهندهٔ Arena (api.arena.ai) ------------------------- */
+
+test('Arena به‌عنوان ارائه‌دهندهٔ سازگار با OpenAI ثبت شده و پولی برچسب می‌خورد', () => {
+  const p = EXTRA_PROVIDERS.find((x) => x.id === 'arena');
+  assert.ok(p, 'Arena در فهرست ارائه‌دهنده‌ها نیست');
+  assert.equal(p!.label, 'Arena');
+  assert.equal(p!.env, 'ARENA_API_KEYS', 'env سرور برای کلیدهای پلتفرم لازم است');
+  assert.ok(p!.models.includes('arena-auto'), 'مدل مسیریاب arena-auto باید باشد');
+  assert.ok(!!p!.keyHint && /رایگان/.test(p!.keyHint) && /نیست/.test(p!.keyHint), 'راهنما باید صادقانه بگوید رایگان نیست');
+  assert.ok(!p!.keyOnly, 'کلید پلتفرم (env) هم باید پذیرفته شود');
+
+  // شناسهٔ کلید شخصی و پایهٔ نشانی
+  assert.equal(looksLikeExtraKey('arena', 'ar_live_1234567890abcdefgh'), true, 'کلید بلند Arena باید پذیرفته شود');
+  assert.equal(looksLikeExtraKey('arena', 'short'), false, 'کلید کوتاه نامعتبر است');
+  assert.equal(extraBase('arena'), 'https://api.arena.ai/v1', 'پایهٔ نشانی Arena درست نیست');
+
+  // در نشانگر سلامت: پولی + در ترتیب زنجیره بعد از رایگان‌ها
+  assert.ok(PAID_ENGINES.includes('arena'), 'Arena باید در فهرست پولی‌ها باشد');
+  const rows = engineHealthRows({ serverEngines: { arena: false }, extraKeys: { arena: { total: 1, usable: 1 } } });
+  const arena = rows.find((r) => r.id === 'arena');
+  assert.ok(arena, 'ردیف Arena در نشانگر سلامت نیست');
+  assert.ok(arena!.status.includes('پولی'), 'وضعیت Arena باید برچسب پولی داشته باشد');
+  const order = ENGINE_ORDER;
+  assert.ok(order.indexOf('arena') > order.indexOf('openrouter'), 'Arena باید بعد از پله‌های رایگان بیاید');
+  assert.ok(order.indexOf('arena') < order.indexOf('pollinations'), 'Arena قبل از موتور بدون کلید است');
+});
+
+test('Arena هیچ‌وقت بی‌کلید صدا زده نمی‌شود و در باندل کلاینت دامنه‌اش نیست', () => {
+  const remote = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
+  assert.ok(remote.includes("arena: 'https://api.arena.ai/v1'"), 'پایهٔ Arena در ماژول موتورها نیست');
+  assert.ok(!/api\.arena\.ai/.test(readFileSync('lib/teacher/aiClient.ts', 'utf8')), 'کلاینت نباید دامنهٔ Arena را داشته باشد');
+  // زنجیره فقط با کلید: در حلقهٔ ارائه‌دهنده‌های افزوده، بی‌کلید رد می‌شود
+  assert.ok(/if \(!prov \|\| !ek\.k\) continue;/.test(remote), 'ارائه‌دهندهٔ بی‌کلید نباید امتحان شود');
+  // سیاست CSP: Arena باید در connect-src باشد تا مسیر مستقیم هم کار کند
+  for (const f of ['vercel.json', 'tools/vercel-static.json']) {
+    assert.ok(readFileSync(f, 'utf8').includes('https://api.arena.ai'), `${f}: میزبان Arena در CSP نیست`);
+  }
 });

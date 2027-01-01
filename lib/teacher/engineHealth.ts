@@ -15,7 +15,7 @@
  * خالص و بدون شبکه است تا در تست‌های Node سنجیده شود.
  */
 
-export type EngineId = 'gemini' | 'groq' | 'cloudflare' | 'sambanova' | 'openrouter' | 'requesty' | 'openai' | 'deepseek' | 'mistral' | 'pollinations';
+export type EngineId = 'gemini' | 'groq' | 'cloudflare' | 'sambanova' | 'openrouter' | 'requesty' | 'arena' | 'openai' | 'deepseek' | 'mistral' | 'pollinations';
 
 export type EngineTone = 'ready' | 'limited' | 'bad' | 'unconfigured' | 'keyless';
 
@@ -55,6 +55,7 @@ const LABELS: Record<EngineId, string> = {
   sambanova: 'SambaNova',
   openrouter: 'OpenRouter',
   requesty: 'Requesty',
+  arena: 'Arena',
   openai: 'OpenAI',
   deepseek: 'DeepSeek',
   mistral: 'Mistral',
@@ -68,6 +69,7 @@ export const ENGINE_ORDER: EngineId[] = [
   'cloudflare',
   'requesty',
   'openrouter',
+  'arena',
   'sambanova',
   'openai',
   'deepseek',
@@ -76,7 +78,7 @@ export const ENGINE_ORDER: EngineId[] = [
 ];
 
 /** ارائه‌دهنده‌هایی که رایگان نیستند (برای برچسب صادقانه در پنل) */
-export const PAID_ENGINES: EngineId[] = ['openai', 'deepseek', 'mistral', 'sambanova'];
+export const PAID_ENGINES: EngineId[] = ['openai', 'deepseek', 'mistral', 'sambanova', 'arena'];
 
 function faWait(sec?: number): string {
   if (!sec || sec <= 0) return '';

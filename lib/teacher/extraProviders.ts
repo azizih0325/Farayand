@@ -13,7 +13,7 @@
  * ← Cloudflare (~۱۰–۱۷s) ← OpenRouter ← Requesty (~۱۷–۳۰s) ← پولی‌ها (OpenAI/DeepSeek/Mistral).
  * پس درون این فهرست هم رایگان‌ها مقدم‌اند و پولی‌ها آخر. SambaNova فقط-کلید-شخصی است (keyOnly)
  */
-export type ExtraProviderId = 'cloudflare' | 'sambanova' | 'openrouter' | 'requesty' | 'openai' | 'deepseek' | 'mistral';
+export type ExtraProviderId = 'cloudflare' | 'sambanova' | 'openrouter' | 'requesty' | 'arena' | 'openai' | 'deepseek' | 'mistral';
 
 export type ExtraProvider = {
   id: ExtraProviderId;
@@ -82,6 +82,20 @@ export const EXTRA_PROVIDERS: ExtraProvider[] = [
       'nvidia/nemotron-3.5-lightning-30b-a3b',
       'nvidia/nemotron-3-ultra-550b-a55b',
     ],
+  },
+  {
+    /**
+     * Arena API (api.arena.ai) — سازگار با OpenAI، مدل مسیریاب `arena-auto`.
+     * بررسی زنده (۱۱ دی ۱۴۰۵): بدون کلید ۴۰۱ می‌دهد؛ یعنی **رایگان و بی‌کلید نیست** و
+     * مثل بقیه با کلید شخصی معلم یا کلید env سرور کار می‌کند. کلید از
+     * platform.arena.ai → Keys ساخته می‌شود و مصرفش از موجودی همان حساب کم می‌شود
+     * (بدون هیچ کارمزد اضافه‌ای از سوی Arena).
+     */
+    id: 'arena',
+    label: 'Arena',
+    env: 'ARENA_API_KEYS',
+    keyHint: 'Arena رایگان و بی‌کلید نیست: از platform.arena.ai کلید بساز و موجودی حساب را ببین. مدل پیش‌فرض arena-auto است.',
+    models: ['arena-auto'],
   },
   {
     id: 'openai',
