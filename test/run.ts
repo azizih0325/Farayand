@@ -6540,3 +6540,47 @@ test('پایش روزانه بی‌آزار است: Issue یکتا، کامنت 
   assert.ok(wf.includes('gh run list'), 'شمردن خرابی‌های پیوسته لازم است');
   assert.ok(wf.includes('پس از برگشتن درگاه'), 'پیام راهنمای فعال‌سازی دوباره لازم است');
 });
+
+/* --------------- دستیار بی‌نیاز: بدون سرور و بدون کلید هم کار می‌کند --------------- */
+
+test('دستیار بدون هیچ تنظیم اضافه‌ای کار می‌کند: درگاه ۴۰۴ → مسیر مستقیم بدون کلید', async () => {
+  const orig = (globalThis as any).fetch;
+  clearGeminiKey(); resetGeminiKeyStates(); clearGroqKeys(); resetGroqKeyStates();
+  const hosts: string[] = [];
+  (globalThis as any).fetch = async (url: any) => {
+    const u = String(url);
+    hosts.push(u);
+    if (u.includes('/api/ai/chat')) return new Response('deployment not found', { status: 404 });
+    if (u.includes('pollinations')) {
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'جواب بی‌نیاز' } }] }), { status: 200 });
+    }
+    return new Response('x', { status: 500 });
+  };
+  const r = await askAI([{ role: 'user', content: 'سلام' }], {});
+  (globalThis as any).fetch = orig;
+  assert.ok(r.ok && r.text === 'جواب بی‌نیاز', `دستیار بدون سرور و بدون کلید باید جواب بدهد: ${JSON.stringify(r)}`);
+  assert.equal(r.engine, 'pollinations');
+  assert.ok(r.ok && r.note === DIRECT_NOTE_FA, 'یادداشت صادقانهٔ مسیر مستقیم باید باشد');
+  assert.ok(hosts.some((h) => h.includes('/api/ai/chat')), 'اول باید درگاه سرور امتحان شود');
+  assert.ok(hosts.some((h) => h.includes('pollinations')), 'بعد از ۴۰۴ باید مسیر بدون کلید امتحان شود');
+});
+
+test('راهنمای deploy با کد هم‌گام است (نام پروژه، env ها، مسیرها و پیام‌ها)', () => {
+  const doc = readFileSync('docs/DEPLOY-VERCEL.md', 'utf8');
+  const apiBase = readFileSync('lib/teacher/apiBase.ts', 'utf8');
+  assert.ok(doc.includes('farayand-three'), 'نام پروژهٔ ورسل در راهنما نیست');
+  assert.ok(apiBase.includes('https://farayand-three.vercel.app'), 'دامنهٔ کد با راهنما هم‌گام نیست');
+  for (const name of ['GEMINI_API_KEYS', 'GROQ_API_KEYS', 'CLOUDFLARE_API_TOKEN', 'UPSTASH_REDIS_REST_URL']) {
+    assert.ok(doc.includes(name), `env ${name} در راهنما نیست`);
+  }
+  assert.ok(doc.includes('EXPO_PUBLIC_GEMINI_KEYS') && /هرگز/.test(doc), 'هشدار کلیدهای عمومی لازم است');
+  for (const path of ['/api/ai/chat', '/version.json', '/api/img']) {
+    assert.ok(doc.includes(path), `مسیر بررسی ${path} در راهنما نیست`);
+  }
+  assert.ok(doc.includes('npx expo export --platform web'), 'دستور build واقعی در راهنما نیست');
+  const chat = readFileSync('api/ai/chat.ts', 'utf8');
+  assert.ok(chat.includes('rateLimit: { global'), 'خروجی rateLimit در GET وجود ندارد');
+  const rl = readFileSync('server/ai/rateLimit.ts', 'utf8');
+  assert.ok(rl.includes('سقف روزانهٔ این شبکه (همهٔ دستگاه‌های یک اینترنت) پر شد'), 'پیام سقف شبکه با راهنما هم‌گام نیست');
+  assert.ok(rl.includes('سقف روزانهٔ این دستگاه پر شد'), 'پیام سقف دستگاه با راهنما هم‌گام نیست');
+});
