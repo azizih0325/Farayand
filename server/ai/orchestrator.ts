@@ -32,7 +32,7 @@ export type SseEvent =
 export type Precheck = { ok: true; input: ChatRequest } | { ok: false; status: number; payload: Record<string, unknown> };
 
 /** اعتبارسنجی + محدودیت نرخ، پیش از باز کردن جریان SSE */
-export function precheckChat(body: unknown, ip: string): Precheck {
+export function precheckChat(body: unknown, ip: string, deviceId?: string | null): Precheck {
   const input = validateChatRequest(body);
   if (!input.ok) {
     return {
@@ -41,12 +41,20 @@ export function precheckChat(body: unknown, ip: string): Precheck {
       payload: { ok: false, code: 'unknown', message: 'درخواست نامعتبر است؛ لطفاً دوباره بنویس.', errors: input.errors.slice(0, 6) },
     };
   }
-  const rl = rateLimit(ip);
+  // سقف هوشمند: لایهٔ دستگاه (منصفانه برای هر معلم) + لایهٔ شبکه (ترمز ضد سوءاستفاده)
+  const rl = rateLimit(ip, deviceId, 'chat');
   if (!rl.ok) {
     return {
       ok: false,
       status: 429,
-      payload: { ok: false, code: 'limit', message: 'درخواست‌ها زیاد شده است؛ کمی بعد دوباره تلاش کن.', retryAfterSec: rl.retryAfterSec },
+      payload: {
+        ok: false,
+        code: 'limit',
+        message: rl.message,
+        retryAfterSec: rl.retryAfterSec,
+        limitScope: rl.scope,
+        limitLayer: rl.layer,
+      },
     };
   }
   return { ok: true, input: input.value };

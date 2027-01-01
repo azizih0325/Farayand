@@ -26,6 +26,9 @@ import { useStore, uid } from '../../lib/store';
 import { parseAiQuestions, countAiQuestions, normalizeQuestionText } from '../../lib/domain/teacher';
 import { todayKeyJ, toFa } from '../../lib/persian';
 import { askAI, analyzeAI } from '../../lib/teacher/aiClient';
+import { apiUrl } from '../../lib/teacher/apiBase';
+import { engineHealthRows, healthSummary, describeAnswerPath } from '../../lib/teacher/engineHealth';
+import { healthSnapshot } from '../../lib/teacher/keyHealth';
 import { systemPromptFor, type ChatTurn, type EngineName } from '../../lib/teacher/aiRemote';
 import {
   geminiKeyPool, getGeminiKeys, addGeminiKey, removeGeminiKey, looksLikeGeminiKey,
@@ -125,6 +128,23 @@ export function AiAssistant() {
   const health = useMemo(() => keyHealthSummary(), [keyVer]);
   const hasKey = pool.length > 0 || groqPool.length > 0;
 
+  /** پرسیدن وضعیت موتورهای سرور (فقط بله/خیر — هیچ کلیدی برنمی‌گردد) */
+  const refreshServerHealth = useCallback(async () => {
+    try {
+      const res = await fetch(apiUrl('/api/ai/chat'), { method: 'GET' });
+      if (!res.ok) { setServerReachable(false); return; }
+      const j = await res.json();
+      setServerEngines(j && typeof j.engines === 'object' ? j.engines : null);
+      setServerReachable(!!j?.ok);
+    } catch {
+      setServerReachable(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshServerHealth();
+  }, [refreshServerHealth]);
+
   // کلیدهای ذخیره‌شده روی گوشی را یک‌بار بخوان تا بعد از بستن برنامه هم بمانند
   useEffect(() => {
     let alive = true;
@@ -161,6 +181,12 @@ export function AiAssistant() {
   const [confirmDeleteId, setConfirmDeleteId] = useState('');
   const [toolsOpen, setToolsOpen] = useState(false);
   const [online, setOnline] = useState(true);
+  /** وضعیت موتورهای سمت سرور (از GET /api/ai/chat) — برای نشانگر سلامت */
+  const [serverEngines, setServerEngines] = useState<Record<string, boolean> | null>(null);
+  const [serverReachable, setServerReachable] = useState<boolean | null>(null);
+  /** آخرین موتوری که واقعاً جواب داد و آیا مسیر مستقیم بود */
+  const [lastEngine, setLastEngine] = useState<string>('');
+  const [directUsed, setDirectUsed] = useState(false);
   const [showJump, setShowJump] = useState(false);
   /** پیوست: متنی (text) یا سند PDF/متنی خام برای /api/ai/analyze (data = base64) */
   const [attach, setAttach] = useState<{ name: string; text?: string; mime?: string; data?: string } | null>(null);
@@ -332,6 +358,8 @@ export function AiAssistant() {
       // گزارش سلامت سرور: کلیدهای خراب/پرشدهٔ همین دستگاه کنار گذاشته می‌شوند
       if (applyKeyHealth(res.keyHealth) > 0) setKeyVer((v) => v + 1);
       if (res.ok) {
+        setLastEngine(String(res.engine || ''));
+        setDirectUsed(!!res.note && /مستقیم/.test(String(res.note)));
         historyRef.current = [...historyRef.current, { role: 'assistant', content: res.text }];
         setMessages((m) => m.map((x) => (x.id === aid ? {
           ...x, text: res.text, status: 'done' as const, engine: res.engine, note: res.note, keyTail: res.keyTail, ms: res.ms,
@@ -1480,6 +1508,54 @@ export function AiAssistant() {
           bg={(busy ? theme.primary : online ? theme.success : theme.warning) + '1A'}
         />
       </View>
+
+      {/* نشانگر سلامت هوش‌ها — کدام پله جواب داد و کدام تمام شد (فقط وقتی پنل باز است) */}
+      {showEngine && (() => {
+        const snap = healthSnapshot();
+        const input = { serverEngines, serverReachable, gemini: snap.gemini, groq: snap.groq, extraKeys: snap.extraKeys, lastEngine, directUsed };
+        const rows = engineHealthRows(input);
+        const sum = healthSummary(input);
+        const toneColor = sum.tone === 'ready' ? theme.success : sum.tone === 'limited' ? theme.warning : theme.danger;
+        return (
+          <View style={{ marginHorizontal: gutter, marginTop: 10, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 12, gap: 9, maxWidth: 640, alignSelf: 'center', width: '100%' }}>
+            <Row gap={7} style={{ justifyContent: 'space-between' }}>
+              <Row gap={7}>
+                <Ionicons name="pulse-outline" size={16} color={theme.primary} />
+                <T size={12.5} weight="800" color={theme.text}>وضعیت هوش‌ها</T>
+              </Row>
+              <Pressable onPress={() => void refreshServerHealth()} hitSlop={8} accessibilityLabel="بررسی دوبارهٔ وضعیت هوش‌ها" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="refresh" size={16} color={theme.subtext} />
+              </Pressable>
+            </Row>
+
+            {/* خلاصهٔ یک‌خطی */}
+            <View style={{ backgroundColor: toneColor + '14', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
+              <T size={11.5} weight="700" color={toneColor} style={{ lineHeight: 20, textAlign: 'right' }}>{sum.text}</T>
+            </View>
+
+            {/* ردیف هر موتور: آماده / سهمیه پر / تنظیم نشده */}
+            {rows.map((r) => (
+              <Row key={r.id} gap={7} style={{ justifyContent: 'space-between' }}>
+                <Row gap={6}>
+                  <Ionicons name={r.icon as any} size={14} color={theme[r.color]} />
+                  <T size={11.5} weight="800" color={theme.text} style={{ textAlign: 'left' }}>{r.label}</T>
+                </Row>
+                <T size={11} weight="600" color={theme[r.color]} style={{ textAlign: 'right', flexShrink: 1 }} numberOfLines={2}>{r.status}</T>
+              </Row>
+            ))}
+
+            {/* مسیر پاسخ قبلی */}
+            {!!lastEngine && (
+              <T size={10.5} color={theme.muted} style={{ textAlign: 'right', lineHeight: 18 }}>
+                {`آخرین پاسخ: ${describeAnswerPath(lastEngine, null, directUsed) || lastEngine}`}
+              </T>
+            )}
+            <T size={10} color={theme.muted} style={{ textAlign: 'right', lineHeight: 17 }}>
+              ترتیب زنجیره: Gemini ← Groq ← Cloudflare ← Requesty ← OpenRouter ← موتور بدون کلید. اگر سهمیهٔ موتوری پر شود، خودکار پلهٔ بعدی جواب می‌دهد.
+            </T>
+          </View>
+        );
+      })()}
 
       {/* پنل بانک کلیدهای هوش مصنوعی — چرخش خودکار بین Gemini ← Groq؛ کلیدهای شخصی فقط روی همین دستگاه */}
       {showEngine && (

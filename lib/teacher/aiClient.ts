@@ -13,6 +13,7 @@ import { apiUrl } from './apiBase';
 import { getGeminiKey, type KeyHealthUpdate } from './aiKey';
 import { createUtf8Decoder } from '../utf8';
 import { shouldUseDirectInternet, DIRECT_NOTE_FA } from './netFallback';
+import { deviceId } from '../deviceId';
 
 export type AskAiResult =
   | (RemoteOk & { engine?: EngineName; keyTail?: string; note?: string; model?: string; ms?: number; keyHealth?: KeyHealthUpdate[] })
@@ -174,7 +175,7 @@ export async function askAI(turns: ChatTurn[], opts: AskAiOpts = {}): Promise<As
     try {
       const res = await fetch(API_PATH, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-farayand-device': deviceId() },
         body: JSON.stringify({
           turns,
           ...(opts.systemPrompt ? { system: opts.systemPrompt } : {}),
@@ -261,7 +262,7 @@ export async function analyzeAI(opts: AnalyzeOpts): Promise<AskAiResult> {
   try {
     const res = await fetch(ANALYZE_PATH, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-farayand-device': deviceId() },
       body: JSON.stringify({
         fileName: opts.fileName,
         mime: opts.mime,
@@ -310,7 +311,7 @@ export async function importStudentsAI(opts: ImportStudentsOpts): Promise<Import
   try {
     const res = await fetch(IMPORT_PATH, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-farayand-device': deviceId() },
       body: JSON.stringify({
         fileName: opts.fileName,
         mime: opts.mime,

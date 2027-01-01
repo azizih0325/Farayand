@@ -7,8 +7,8 @@
  * «درباره ما» — معرفی کوتاه برنامه، امکانات و توسعه‌دهنده (حمید عزیزی)
  * نسخهٔ پیشین کامل حذف و از نو ساخته شد.
  */
-import React from 'react';
-import { View, ScrollView } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, ScrollView, Pressable } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
@@ -16,6 +16,7 @@ import { T, Card, Row, useTheme, useLayout, Pill } from '../../components/ui';
 import { APP_VERSION } from '../../lib/updates';
 import { APP_NAME, APP_TAGLINE, APP_DESIGNER, APP_COPYRIGHT } from '../../lib/brand';
 import { toFa } from '../../lib/persian';
+import { apiUrl } from '../../lib/teacher/apiBase';
 
 /** امکانات برنامه — فهرست کوتاه و خوانا */
 const FEATURES: { icon: string; title: string; note: string }[] = [
@@ -37,6 +38,28 @@ const HIGHLIGHTS = ['بدون نیاز به ثبت‌نام', 'فارسی و ر�
 export function About({ onBack }: { onBack: () => void }) {
   const theme = useTheme();
   const { contentWidth, gutter } = useLayout();
+  /**
+   * وضعیت درگاه سرور دستیار — صادقانه و زنده.
+   * چرا؟ پیش آمد که استقرار ورسل ۴۰۴ شد و مدت‌ها کسی نفهمید؛ دستیار بی‌صدا به
+   * مسیر مستقیم می‌رفت. این خط وضعیت، همان لحظه به معلم (و توسعه‌دهنده) می‌گوید
+   * درگاه بالاست یا نه — بدون نمایش هیچ کلید یا داده‌ای.
+   */
+  const [gate, setGate] = useState<'checking' | 'up' | 'down'>('checking');
+  const [engines, setEngines] = useState<Record<string, boolean> | null>(null);
+  const probe = useCallback(async () => {
+    setGate('checking');
+    try {
+      const res = await fetch(apiUrl('/api/ai/chat'), { method: 'GET' });
+      if (!res.ok) { setGate('down'); setEngines(null); return; }
+      const j = await res.json();
+      setEngines(j && typeof j.engines === 'object' ? j.engines : null);
+      setGate(j?.ok ? 'up' : 'down');
+    } catch {
+      setGate('down');
+      setEngines(null);
+    }
+  }, []);
+  useEffect(() => { void probe(); }, [probe]);
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header onBack={onBack} title="درباره ما" subtitle={`${APP_NAME} — ${APP_TAGLINE}`} />
@@ -62,6 +85,42 @@ export function About({ onBack }: { onBack: () => void }) {
               </View>
             ))}
           </View>
+        </Card>
+
+        {/* وضعیت درگاه سرور دستیار — زنده */}
+        <T size={13.5} weight="800" style={{ marginTop: 20, marginBottom: 10, textAlign: 'right' }}>وضعیت دستیار هوشمند</T>
+        <Card style={{ paddingVertical: 14 }}>
+          <Row gap={9} style={{ justifyContent: 'space-between' }}>
+            <Row gap={8}>
+              <Ionicons
+                name={gate === 'up' ? 'checkmark-circle' : gate === 'down' ? 'alert-circle' : 'time-outline'}
+                size={19}
+                color={gate === 'up' ? theme.success : gate === 'down' ? theme.warning : theme.muted}
+              />
+              <T size={12.5} weight="800" color={theme.text}>
+                {gate === 'up' ? 'درگاه سرور فعال است' : gate === 'down' ? 'درگاه سرور در دسترس نیست' : 'در حال بررسی…'}
+              </T>
+            </Row>
+            <Pressable onPress={() => void probe()} hitSlop={8} accessibilityLabel="بررسی دوبارهٔ درگاه سرور" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="refresh" size={16} color={theme.subtext} />
+            </Pressable>
+          </Row>
+          <T size={11.5} color={theme.subtext} style={{ lineHeight: 21, textAlign: 'right', marginTop: 8 }}>
+            {gate === 'up'
+              ? 'پاسخ‌ها از درگاه خودِ برنامه گرفته می‌شود؛ کلیدهای پلتفرم سمت سرور می‌مانند و محدودیت نرخ هم فعال است.'
+              : gate === 'down'
+                ? 'برنامه بی‌کار نمی‌ماند: دستیار مستقیم از اینترنت (موتور بدون کلید) پاسخ می‌گیرد. تحلیل سند PDF و خواندن فهرست از فایل تا برگشتن درگاه در دسترس نیست.'
+                : 'چند لحظه صبر کن…'}
+          </T>
+          {gate === 'up' && engines && (
+            <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+              {Object.keys(engines).map((k) => (
+                <View key={k} style={{ backgroundColor: (engines[k] ? theme.success : theme.muted) + '18', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+                  <T size={10.5} weight="700" color={engines[k] ? theme.success : theme.muted}>{`${k}${engines[k] ? ' ✓' : ' —'}`}</T>
+                </View>
+              ))}
+            </View>
+          )}
         </Card>
 
         {/* امکانات */}

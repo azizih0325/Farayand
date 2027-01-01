@@ -167,7 +167,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   // سقف درخواست هر IP برای تصویر (سطل جدا از چت) تا سهمیهٔ موتورها تمام نشود
-  const rl = rateLimit(`img:${clientIp(req)}`);
+  const rl = rateLimit(clientIp(req), String(req.headers['x-farayand-device'] || ''), 'image');
   if (!rl.ok) {
     res.statusCode = 429;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');

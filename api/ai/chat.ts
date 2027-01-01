@@ -26,6 +26,13 @@ export const config = { supportsResponseStreaming: true };
 /** مهلت کافی برای پاسخ‌های بلند جریانی (پیش‌تر بدون سقف بود و ممکن بود وسط پاسخ قطع شود) */
 export const maxDuration = 60;
 
+/** شناسهٔ نصبی دستگاه که خودِ برنامه می‌فرستد (اختیاری — بی‌آن، سقف فقط بر IP است) */
+function deviceIdOf(req: Req): string {
+  const raw = req.headers?.['x-farayand-device'];
+  const first = Array.isArray(raw) ? raw[0] : raw;
+  return typeof first === 'string' ? first : '';
+}
+
 function clientIp(req: Req): string {
   const fwd = req.headers?.['x-forwarded-for'];
   const first = Array.isArray(fwd) ? fwd[0] : fwd;
@@ -49,7 +56,7 @@ export default async function handler(req: Req, res: Res): Promise<void> {
     return;
   }
 
-  const pre = precheckChat(req.body, clientIp(req));
+  const pre = precheckChat(req.body, clientIp(req), deviceIdOf(req));
   if (!pre.ok) {
     res.status(pre.status).json(pre.payload);
     return;

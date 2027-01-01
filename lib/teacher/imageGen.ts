@@ -11,6 +11,7 @@
 import { askAI } from './aiClient';
 import type { RemoteErr } from './aiRemote';
 import { apiUrl } from './apiBase';
+import { deviceId } from '../deviceId';
 import { toEn } from '../persian';
 
 export type ImageEngineName = 'cloudflare' | 'siliconflow' | 'pollinations';
@@ -158,7 +159,7 @@ export async function generateTeachingImage(
     try {
       const res = await fetch(IMAGE_PROXY_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-farayand-device': deviceId() },
         body: JSON.stringify({ prompt }),
         signal: ctrl.signal,
       });

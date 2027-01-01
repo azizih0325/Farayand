@@ -68,3 +68,37 @@ export function keyHealthSummary(): KeyHealthSummary {
   }
   return sum;
 }
+
+/**
+ * جمع‌بندی سلامت به‌ازای هر موتور + کلیدهای سرور — برای کارت «وضعیت هوش‌ها».
+ * خروجی خالص و آماده برای engineHealth() است.
+ */
+export function healthSnapshot(): {
+  gemini: { total: number; usable: number; nextRetrySec?: number };
+  groq: { total: number; usable: number; nextRetrySec?: number };
+  extraKeys: Record<string, { total: number; usable: number }>;
+} {
+  const now = Date.now();
+  const pack = (states: Array<{ status: string; retryAt?: number }>) => {
+    let usable = 0;
+    let nextRetryAt = 0;
+    for (const st of states) {
+      const eff = effectiveStatus(st);
+      if (eff === 'ok') usable += 1;
+      else if (eff === 'limit' && st.retryAt && (nextRetryAt === 0 || st.retryAt < nextRetryAt)) nextRetryAt = st.retryAt;
+    }
+    const nextRetrySec = nextRetryAt > now ? Math.ceil((nextRetryAt - now) / 1000) : undefined;
+    return { total: states.length, usable, ...(nextRetrySec ? { nextRetrySec } : {}) };
+  };
+
+  const gemini = pack(getGeminiKeys().map((k) => geminiKeyState(k)));
+  const groq = pack(getGroqKeys().map((k) => groqKeyState(k)));
+  const extraKeys: Record<string, { total: number; usable: number }> = {};
+  for (const id of EXTRA_PROVIDER_IDS) {
+    const states = getExtraKeys(id).map((k) => extraKeyState(id, k));
+    if (!states.length) continue;
+    const p = pack(states);
+    extraKeys[id] = { total: p.total, usable: p.usable };
+  }
+  return { gemini, groq, extraKeys };
+}

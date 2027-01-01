@@ -99,7 +99,7 @@ import {
 
 /* ---- فاز ۱: زیرساخت AI سمت سرور (اورکستریتور، اعتبارسنجی، نرخ، کلیدها، endpoint) ---- */
 import { validateChatRequest, LIMITS as AI_LIMITS } from '../server/ai/validate';
-import { rateLimit, resetRateLimit } from '../server/ai/rateLimit';
+import { rateLimit, resetRateLimit, normalizeDeviceId } from '../server/ai/rateLimit';
 import { platformKeys, resetKeysFeedCache } from '../server/ai/keys';
 import { runChat } from '../server/ai/orchestrator';
 import chatHandler from '../api/ai/chat';
@@ -115,6 +115,7 @@ import {
 import { detectAiCard, cardToMarkdown, cardToPrintHtml } from '../lib/teacher/cards';
 import { shouldUseDirectInternet, directEngineOrder, DIRECT_NOTE_FA } from '../lib/teacher/netFallback';
 import { askAI } from '../lib/teacher/aiClient';
+import { engineHealthRows, healthSummary, describeAnswerPath } from '../lib/teacher/engineHealth';
 import { hasPersonalKeys } from '../lib/teacher/directInternet';
 
 type Test = { name: string; fn: () => void | Promise<void> };
@@ -3356,15 +3357,15 @@ test('فاز ۱: اعتبارسنجی ورودی چت سمت سرور — ورو
   }
 });
 
-test('فاز ۱: محدودیت نرخ per-IP — ۱۲ در دقیقه، پاسخ 429 با Retry-After و جدایی IPها', () => {
+test('فاز ۱: محدودیت نرخ لایهٔ شبکه — ۴۰ در دقیقه بدون شناسهٔ دستگاه، با Retry-After و جدایی IPها', () => {
   resetRateLimit();
   const ip = '203.0.113.7';
-  for (let i = 0; i < 12; i++) assert.ok(rateLimit(ip).ok, `درخواست ${i + 1} باید مجاز باشد`);
+  for (let i = 0; i < 40; i++) assert.ok(rateLimit(ip).ok, `درخواست ${i + 1} باید مجاز باشد`);
   const blocked = rateLimit(ip);
-  assert.ok(!blocked.ok, 'سیزدهمین درخواست باید مسدود شود');
+  assert.ok(!blocked.ok, 'چهل‌ویکمین درخواست بی‌شناسه از یک IP باید مسدود شود');
   if (!blocked.ok) assert.ok(blocked.retryAfterSec > 0 && blocked.retryAfterSec <= 60, 'Retry-After نامعتبر است');
   assert.ok(rateLimit('203.0.113.8').ok, 'IP دیگر نباید اثری از مسدودی داشته باشد');
-  const later = rateLimit(ip, Date.now() + 61_000);
+  const later = rateLimit(ip, '', 'chat', Date.now() + 61_000);
   assert.ok(later.ok, 'پس از پنجرهٔ یک دقیقه‌ای باید دوباره مجاز شود');
   resetRateLimit();
 });
@@ -3480,7 +3481,7 @@ test('فاز ۱: handler /api/ai/chat — 405/400/429 ساخت‌یافته و �
 
     resetRateLimit();
     const ip = '198.51.100.9';
-    for (let i = 0; i < 12; i++) rateLimit(ip);
+    for (let i = 0; i < 40; i++) rateLimit(ip);
     res = mkRes();
     await chatHandler({ method: 'POST', body: { turns: [{ role: 'user', content: 'سلام' }] }, headers: { 'x-forwarded-for': ip } }, res);
     assert.equal(res.statusCode, 429, 'سقف نرخ باید 429 بدهد');
@@ -6236,4 +6237,172 @@ test('سیاست CSP مسیر مستقیم را باز می‌کند ولی دا
     assert.ok(!/connect-src[^;]*\*/.test(src), `${f}: CSP نباید دامنهٔ عمومی (*) بدهد`);
     assert.ok(!/connect-src[^;]*https:(?!\/)/.test(src), `${f}: CSP نباید کل https را باز کند`);
   }
+});
+
+/* ------------------- سقف نرخ هوشمند (دستگاه + شبکه) ------------------- */
+
+test('سقف هوشمند: هر دستگاه سهم خودش را دارد و سقف شبکه جداست', () => {
+  resetRateLimit();
+  const ip = '198.51.100.20';
+  // یک دستگاه: ۲۰ درخواست در دقیقه مجاز است (پیش‌فرض تازه)
+  for (let i = 0; i < 20; i++) {
+    const r = rateLimit(ip, 'device-aaaaaaaa1111');
+    assert.ok(r.ok, `درخواست ${i + 1} دستگاه باید مجاز باشد`);
+  }
+  const blocked = rateLimit(ip, 'device-aaaaaaaa1111');
+  assert.ok(!blocked.ok, 'بیست‌ویکمین درخواست همان دستگاه باید مسدود شود');
+  if (!blocked.ok) {
+    assert.equal(blocked.scope, 'minute', 'سقف باید دقیقه‌ای باشد');
+    assert.equal(blocked.layer, 'device', 'لایه باید دستگاه باشد');
+    assert.ok(blocked.retryAfterSec > 0 && blocked.retryAfterSec <= 60, 'زمان انتظار نامعتبر است');
+    assert.ok(blocked.message.includes('دقیقه'), 'پیام باید بگوید سقف دقیقه‌ای است');
+  }
+  // دستگاه دوم روی همان IP: باید مجاز باشد (این همان مشکل «۳۰ معلم یک وای‌فای» است)
+  assert.ok(rateLimit(ip, 'device-bbbbbbbb2222').ok, 'دستگاه دوم روی همان IP نباید جریمهٔ دستگاه اول را بدهد');
+  resetRateLimit();
+});
+
+test('سقف هوشمند: لایهٔ شبکه جلوی انبوه‌سازی از یک IP را می‌گیرد', () => {
+  resetRateLimit();
+  const ip = '198.51.100.21';
+  // ۴۰ درخواست از ۴۰ دستگاه مختلف روی یک IP = سقف شبکه (۴۰ در دقیقه) پر می‌شود
+  for (let i = 0; i < 40; i++) {
+    const r = rateLimit(ip, `device-fleet-${String(i).padStart(4, '0')}`);
+    assert.ok(r.ok, `درخواست ${i + 1} باید مجاز باشد`);
+  }
+  const blocked = rateLimit(ip, 'device-fleet-9999');
+  assert.ok(!blocked.ok, 'بعد از سقف شبکه باید مسدود شود');
+  if (!blocked.ok) {
+    assert.equal(blocked.layer, 'ip', 'لایه باید شبکه (IP) باشد');
+    assert.equal(blocked.scope, 'minute');
+  }
+  resetRateLimit();
+});
+
+test('سقف هوشمند: دستهٔ سنگین و تصویر سقف مستقل و کمتر دارند', () => {
+  resetRateLimit();
+  const ip = '198.51.100.22';
+  const dev = 'device-heavy-0001';
+  // برای سنجش سقف روزانه، سقف دقیقه‌ای را از سر راه برمی‌داریم
+  (process as any).env.RATE_LIMIT_DEVICE_MINUTE = '1000';
+  (process as any).env.RATE_LIMIT_IP_MINUTE = '1000';
+  // سنگین: ۶۰ در روز برای هر دستگاه
+  for (let i = 0; i < 60; i++) {
+    const r = rateLimit(ip, dev, 'heavy', Date.now());
+    assert.ok(r.ok, `درخواست سنگین ${i + 1} باید مجاز باشد`);
+  }
+  const blocked = rateLimit(ip, dev, 'heavy', Date.now());
+  assert.ok(!blocked.ok, 'شصت‌ویکمین درخواست سنگین باید مسدود شود');
+  if (!blocked.ok) {
+    assert.equal(blocked.scope, 'day', 'سقف سنگین روزانه است');
+    assert.ok(blocked.message.includes('روزانه'), 'پیام باید بگوید سقف روزانه است');
+  }
+  delete (process as any).env.RATE_LIMIT_DEVICE_MINUTE;
+  delete (process as any).env.RATE_LIMIT_IP_MINUTE;
+  // همان دستگاه در دستهٔ «چت» سقف جدا دارد و نباید مسدود باشد
+  resetRateLimit();
+  const chatOk = rateLimit(ip, dev, 'chat');
+  assert.ok(chatOk.ok, 'دستهٔ چت سقف مستقل دارد');
+  // تصویر: ۸ در دقیقه
+  for (let i = 0; i < 8; i++) assert.ok(rateLimit(ip, dev, 'image').ok, `تصویر ${i + 1} مجاز`);
+  const imgBlocked = rateLimit(ip, dev, 'image');
+  assert.ok(!imgBlocked.ok, 'نهمین تصویر در دقیقه باید مسدود شود');
+  resetRateLimit();
+});
+
+test('سقف هوشمند: شناسهٔ دستگاه نامعتبر نادیده گرفته می‌شود و سقف با env قابل تنظیم است', () => {
+  assert.equal(normalizeDeviceId(''), '');
+  assert.equal(normalizeDeviceId('abc'), '', 'شناسهٔ کوتاه نامعتبر است');
+  assert.equal(normalizeDeviceId('<script>'), '', 'ورودی مشکوک نباید پذیرفته شود');
+  assert.equal(normalizeDeviceId('Device-ABC12345'), 'device-abc12345', 'شناسهٔ سالم باید نرمال شود');
+
+  (process as any).env.RATE_LIMIT_DEVICE_MINUTE = '2';
+  resetRateLimit();
+  const ip = '198.51.100.23';
+  assert.ok(rateLimit(ip, 'device-envtest-01').ok);
+  assert.ok(rateLimit(ip, 'device-envtest-01').ok);
+  const third = rateLimit(ip, 'device-envtest-01');
+  assert.ok(!third.ok, 'با env=2 سومی باید مسدود شود');
+  delete (process as any).env.RATE_LIMIT_DEVICE_MINUTE;
+  assert.equal(rateLimit('198.51.100.24', 'device-envtest-02').ok, true);
+  resetRateLimit();
+});
+
+test('کلاینت شناسهٔ دستگاه را در همهٔ مسیرها می‌فرستد و سرور آن را می‌خواند', () => {
+  const client = readFileSync('lib/teacher/aiClient.ts', 'utf8');
+  assert.equal((client.match(/x-farayand-device/g) || []).length >= 3, true, 'هر سه مسیر (چت، تحلیل، ورود) باید هدر دستگاه را بفرستند');
+  const img = readFileSync('lib/teacher/imageGen.ts', 'utf8');
+  assert.ok(img.includes('x-farayand-device'), 'مسیر تصویر هم باید هدر دستگاه را بفرستد');
+  const dev = readFileSync('lib/deviceId.ts', 'utf8');
+  assert.ok(dev.includes('farayand.device.v1'), 'شناسهٔ دستگاه باید روی دستگاه ذخیره شود');
+  assert.ok(!/name|phone|email|استان|نام/.test(dev.replace(/\/\*[\s\S]*?\*\//g, '')), 'شناسهٔ دستگاه نباید هیچ دادهٔ هویتی داشته باشد');
+  const chat = readFileSync('api/ai/chat.ts', 'utf8');
+  assert.ok(chat.includes('x-farayand-device') && chat.includes("'heavy'") === false, 'چت باید هدر دستگاه را بخواند');
+  for (const f of ['api/ai/analyze.ts', 'api/ai/import.ts']) {
+    const src = readFileSync(f, 'utf8');
+    assert.ok(src.includes("'heavy'"), `${f} باید دستهٔ سنگین را به سقف نرخ بدهد`);
+  }
+  const image = readFileSync('api/img.ts', 'utf8');
+  assert.ok(image.includes("'image'"), 'پراکسی تصویر باید دستهٔ تصویر را بدهد');
+});
+
+/* --------------------- نشانگر سلامت هوش‌ها (کدام پله) --------------------- */
+
+test('نشانگر سلامت: هر پله وضعیت درست می‌گیرد (آماده / سهمیه پر / تنظیم نشده)', () => {
+  const rows = engineHealthRows({
+    serverEngines: { gemini: true, groq: false, cloudflare: false, keyless: true },
+    serverReachable: true,
+    gemini: { total: 2, usable: 1, nextRetrySec: 900 },
+    groq: { total: 1, usable: 0, nextRetrySec: 120 },
+    extraKeys: { openrouter: { total: 1, usable: 1 } },
+    lastEngine: 'groq',
+  });
+  const by = Object.fromEntries(rows.map((r) => [r.id, r]));
+  assert.equal(by.gemini.tone, 'ready', 'Gemini با کلید شخصی سالم باید آماده باشد');
+  assert.ok(by.gemini.status.includes('شخصی'), 'وضعیت باید بگوید کلید شخصی است');
+  assert.equal(by.groq.tone, 'limited', 'Groq با سهمیهٔ پر باید limited باشد');
+  assert.ok(by.groq.status.includes('دقیقه'), 'باید زمان آزاد شدن را بگوید');
+  assert.equal(by.cloudflare.tone, 'unconfigured', 'Cloudflare بدون کلید باید تنظیم‌نشده باشد');
+  assert.equal(by.openrouter.tone, 'ready');
+  assert.ok(!by.openrouter.status.includes('پولی'), 'OpenRouter مدل‌های :free دارد و پولی برچسب نمی‌خورد');
+  assert.ok(by.deepseek.status.includes('پولی'), 'DeepSeek باید برچسب پولی داشته باشد');
+  assert.equal(by.pollinations.tone, 'keyless', 'موتور بدون کلید همیشه سطح آخر است');
+  assert.ok(by.pollinations.status.includes('بدون کلید'));
+  assert.equal(by.deepseek.tone, 'unconfigured');
+  // خلاصه باید موتور آخر را بگوید
+  const sum = healthSummary({ serverEngines: { gemini: true }, serverReachable: true, gemini: { total: 0, usable: 0 }, groq: { total: 0, usable: 0 }, lastEngine: 'gemini' });
+  assert.ok(sum.text.includes('Gemini'), 'خلاصه باید بگوید آخرین پاسخ از کدام موتور آمد');
+  // وقتی درگاه در دسترس نیست، صادقانه بگوید
+  const down = healthSummary({ serverReachable: false, directUsed: true });
+  assert.ok(down.text.includes('مستقیم'), 'باید مسیر مستقیم را اعلام کند');
+  assert.equal(down.tone, 'limited');
+  // مسیر پاسخ
+  assert.ok(describeAnswerPath('groq', 'پاسخ از موتور پشتیبان Groq ساخته شد').includes('پشتیبان'));
+  assert.ok(describeAnswerPath('pollinations', null, true).includes('مستقیم'));
+});
+
+test('نشانگر سلامت در دستیار و صفحهٔ درباره وصل است', () => {
+  const ai = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(ai.includes('engineHealthRows') && ai.includes('وضعیت هوش‌ها'), 'کارت وضعیت هوش‌ها در دستیار نیست');
+  assert.ok(ai.includes("fetch(apiUrl('/api/ai/chat')"), 'دستیار باید وضعیت موتورهای سرور را بپرسد');
+  assert.ok(ai.includes('setLastEngine'), 'باید موتور پاسخ‌دهنده را نگه دارد');
+  const about = readFileSync('screens/teacher/About.tsx', 'utf8');
+  assert.ok(about.includes('درگاه سرور فعال است') && about.includes('درگاه سرور در دسترس نیست'), 'خط وضعیت درگاه در «درباره ما» نیست');
+});
+
+/* ----------------------- ورک‌فلو‌ی پایش روزانهٔ درگاه ----------------------- */
+
+test('ورک‌فلو‌ی پایش: زمان‌بندی روزانه، بی‌سکرت و با هشدار', () => {
+  const wf = readFileSync('.github/workflows/ai-gateway-watch.yml', 'utf8');
+  assert.ok(/cron:\s*'30 4 \* \* \*'/.test(wf), 'زمان‌بندی روزانه (۸ صبح تهران) تنظیم نشده');
+  assert.ok(wf.includes('workflow_dispatch'), 'اجرای دستی لازم است');
+  assert.ok(wf.includes('/api/ai/chat'), 'بررسی درگاه چت نیست');
+  assert.ok(wf.includes('engines'), 'بررسی کلیدهای پلتفرم (engines) نیست');
+  assert.ok(wf.includes('exit 1'), 'وقتی درگاه خراب است باید اکشن fail شود');
+  assert.ok(wf.includes('gh issue create') || wf.includes('gh issue comment'), 'باید Issue ثبت/به‌روز کند');
+  assert.ok(wf.includes('GITHUB_STEP_SUMMARY'), 'خلاصهٔ وضعیت باید در صفحهٔ اکشن بیاید');
+  // نباید هیچ سکرت اختصاصی لازم داشته باشد (فقط GITHUB_TOKEN خودکار)
+  const secrets = [...wf.matchAll(/secrets\.([A-Z_]+)/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(secrets)], ['GITHUB_TOKEN'], 'ورک‌فلو نباید سکرت اختصاصی بخواهد');
+  assert.ok(!/AIza|gsk_|Bearer [A-Za-z0-9]/.test(wf), 'نباید هیچ کلیدی در ورک‌فلو باشد');
 });

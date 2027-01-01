@@ -38,6 +38,12 @@ const QUESTION_MAX = 2000;
 /** سقف رشتهٔ base64 ورودی (≈ ۷۰۰KB بایت + سرریز) */
 const DATA_MAX_CHARS = Math.ceil((MAX_ATTACH_BYTES * 4) / 3) + 64;
 
+function deviceIdOf(req: Req): string {
+  const raw = req.headers?.['x-farayand-device'];
+  const first = Array.isArray(raw) ? raw[0] : raw;
+  return typeof first === 'string' ? first : '';
+}
+
 function clientIp(req: Req): string {
   const fwd = req.headers?.['x-forwarded-for'];
   const first = Array.isArray(fwd) ? fwd[0] : fwd;
@@ -62,7 +68,7 @@ export default async function handler(req: Req, res: Res): Promise<void> {
     return;
   }
 
-  const rl = rateLimit(clientIp(req));
+  const rl = rateLimit(clientIp(req), deviceIdOf(req), 'heavy');
   if (!rl.ok) {
     res.status(429).json({ ok: false, code: 'limit', message: 'درخواست‌ها زیاد شده است؛ کمی بعد دوباره تلاش کن.', retryAfterSec: rl.retryAfterSec });
     return;

@@ -1,0 +1,137 @@
+# پایش روزانهٔ درگاه هوش مصنوعی (سرور ورسل) — «آیا دستیار سرور دارد؟»
+#
+# چرا؟ در دی ۱۴۰۵ استقرار ورسل ۴۰۴ (DEPLOYMENT_NOT_FOUND) شد و ماه‌ها کسی نفهمید؛
+# دستیار بی‌صدا به مسیر مستقیم می‌رفت. این ورک‌فلو هر روز صبح یک بررسی ساده انجام
+# می‌دهد و اگر درگاه از کار افتاده باشد، خودِ اکشن fail می‌شود و گیت‌هاب ایمیل
+# می‌زند (به‌علاوه یک Issue می‌سازد/باز نگه می‌دارد).
+#
+# بدون هیچ Secret: فقط چند درخواست GET به نشانی‌های عمومی خودِ برنامه.
+name: پایش درگاه هوش مصنوعی
+
+on:
+  schedule:
+    # هر روز ۰۴:۳۰ UTC = ۸:۰۰ صبح تهران
+    - cron: '30 4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ai-gateway-watch
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    name: بررسی زنده‌بودن درگاه
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GATEWAY: ${{ vars.FARAYAND_GATEWAY || 'https://farayand-three.vercel.app' }}
+    steps:
+      - name: بررسی درگاه /api/ai/chat
+        id: chat
+        run: |
+          set -u
+          echo "بررسی: $GATEWAY/api/ai/chat"
+          code=$(curl -sS -m 25 -o chat.json -w '%{http_code}' "$GATEWAY/api/ai/chat" || echo 000)
+          echo "کد وضعیت: $code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          body=$(head -c 600 chat.json 2>/dev/null || true)
+          echo "پاسخ: $body"
+          if [ "$code" != "200" ]; then
+            echo "❌ درگاه پاسخ ۲۰۰ نداد (کد $code)"
+            exit 0
+          fi
+          # کدام موتورها روی سرور کلید دارند؟
+          engines=$(node -e "try{const j=require('./chat.json');const e=j.engines||{};const on=Object.keys(e).filter(k=>e[k]);console.log(on.join(',')||'none')}catch(e){console.log('parse-error')}")
+          echo "موتورهای فعال روی سرور: $engines"
+          echo "engines=$engines" >> "$GITHUB_OUTPUT"
+
+      - name: بررسی فایل نسخه و درگاه تصویر
+        id: extra
+        run: |
+          set -u
+          v=$(curl -sS -m 20 -o /dev/null -w '%{http_code}' "$GATEWAY/version.json" || echo 000)
+          i=$(curl -sS -m 20 -o /dev/null -w '%{http_code}' -X OPTIONS "$GATEWAY/api/img" || echo 000)
+          echo "version.json=$v  api/img(OPTIONS)=$i"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "img=$i" >> "$GITHUB_OUTPUT"
+
+      - name: تصمیم و گزارش
+        id: verdict
+        run: |
+          set -u
+          code="${{ steps.chat.outputs.code }}"
+          engines="${{ steps.chat.outputs.engines }}"
+          ver="${{ steps.extra.outputs.version }}"
+          status="ok"
+          reason=""
+          if [ "$code" != "200" ]; then
+            status="down"
+            reason="درگاه /api/ai/chat کد $code برگرداند (انتظار ۲۰۰). یعنی استقرار ورسل در دسترس نیست و دستیار مجبور است از مسیر مستقیم کار کند."
+          elif [ "$engines" = "none" ] || [ "$engines" = "parse-error" ]; then
+            status="nokeys"
+            reason="درگاه سالم است ولی هیچ کلید پلتفرمی روی سرور تنظیم نشده (engines خالی). کیفیت پاسخ‌ها پایین می‌ماند و تحلیل سند هم بی‌اثر است."
+          elif [ "$ver" != "200" ]; then
+            status="degraded"
+            reason="درگاه چت سالم است ولی version.json کد $ver داد (بررسی به‌روزرسانی نسخه ممکن است کار نکند)."
+          fi
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+          {
+            echo "### وضعیت درگاه هوش مصنوعی"
+            echo ""
+            echo "| بررسی | نتیجه |"
+            echo "|---|---|"
+            echo "| \`GET /api/ai/chat\` | $code |"
+            echo "| موتورهای فعال سرور | $engines |"
+            echo "| \`version.json\` | $ver |"
+            echo "| \`OPTIONS /api/img\` | ${{ steps.extra.outputs.img }} |"
+            echo ""
+            if [ "$status" = "ok" ]; then
+              echo "✅ همه‌چیز سالم است."
+            else
+              echo "⚠️ **$reason**"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$reason" > reason.txt
+
+      - name: ایمیل/شکست اکشن وقتی درگاه از کار افتاده
+        if: steps.verdict.outputs.status != 'ok'
+        run: |
+          echo "::error title=درگاه هوش مصنوعی مشکل دارد::$(cat reason.txt)"
+          exit 1
+
+      - name: ثبت/بستن Issue برای پیگیری
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STATUS: ${{ steps.verdict.outputs.status }}
+          REASON: ${{ steps.verdict.outputs.reason }}
+        run: |
+          set -u
+          title="پایش درگاه هوش مصنوعی: درگاه در دسترس نیست"
+          existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ "$STATUS" = "ok" ]; then
+            if [ -n "${existing:-}" ]; then
+              gh issue close "$existing" --comment "✅ درگاه دوباره سالم شد (بررسی خودکار $(date -u +%Y-%m-%dT%H:%MZ))."
+            else
+              echo "همه‌چیز سالم است؛ Issue بازی وجود ندارد."
+            fi
+          else
+            body="بررسی خودکار $(date -u +%Y-%m-%dT%H:%MZ)
+
+$REASON
+
+**چه باید کرد؟**
+1. پروژه را روی Vercel دوباره منتشر کن (یا دامنهٔ فعال را در \`FARAYAND_GATEWAY\` تنظیم کن).
+2. کلیدهای رایگان را در Environment Variables بگذار: \`GEMINI_API_KEYS\`، \`GROQ_API_KEYS\`، اختیاری \`CLOUDFLARE_API_TOKEN\`.
+3. این اکشن را دستی اجرا کن (\`workflow_dispatch\`) تا بسته شود."
+            if [ -n "${existing:-}" ]; then
+              gh issue comment "$existing" --body "$body"
+            else
+              gh issue create --title "$title" --body "$body"
+            fi
+          fi
